@@ -1,3 +1,4 @@
+// src/features/students/StudentList.jsx (ou caminho correspondente)
 import React, { useState, useMemo } from 'react';
 import { useQuery, useMutation, gql } from '@apollo/client';
 import { useNavigate } from 'react-router-dom';
@@ -6,7 +7,7 @@ import NavBar from '../../layouts/Navbar';
 import Sidebar from '../../layouts/Sidebar';
 import { useAuth } from "../../context/AuthContext";
 
-// --- QUERIES E MUTATIONS ---
+// --- QUERIES E MUTATIONS (Com teaProfile adicionado) ---
 const GET_STUDENT_PAGE_DATA = gql`
   query GetStudentData {
     myCourses { id name }
@@ -14,6 +15,7 @@ const GET_STUDENT_PAGE_DATA = gql`
     usersByInstitution { 
       id firstName lastName username userType profileImage isActive
       classGroup { id name course { id name } } 
+      teaProfile { adaptationLevel }
     }
   }
 `;
@@ -41,6 +43,20 @@ const TOGGLE_USER_STATUS = gql`
     }
   }
 `;
+
+// Helper para mapear os níveis em rótulos e classes visuais
+const getAdaptationBadge = (level) => {
+  switch (level) {
+    case 'LOW':
+      return { label: 'Baixo Porte', bg: 'bg-emerald-50 text-emerald-600 border-emerald-200' };
+    case 'MEDIUM':
+      return { label: 'Médio Porte', bg: 'bg-amber-50 text-amber-600 border-amber-200' };
+    case 'HIGH':
+      return { label: 'Grande Porte', bg: 'bg-red-50 text-red-600 border-red-200' };
+    default:
+      return { label: 'Não Definido', bg: 'bg-slate-50 text-slate-400 border-slate-200' };
+  }
+};
 
 export default function StudentList() {
   const navigate = useNavigate();
@@ -72,7 +88,6 @@ export default function StudentList() {
     return classes.filter(c => c.course?.id === form.courseId);
   }, [data, form.courseId]);
 
-  // Filtra apenas alunos ATIVOS para a listagem principal
   const filteredAndSortedStudents = useMemo(() => {
     let list = (data?.usersByInstitution || []).filter(u => u.userType === 'student' && u.isActive);
     if (filterCourseId) list = list.filter(s => s.classGroup?.course?.id === filterCourseId);
@@ -84,7 +99,6 @@ export default function StudentList() {
     });
   }, [data, filterCourseId, filterClassId, sortOrder]);
 
-  // Filtra os alunos INATIVOS para o modal
   const inactiveStudents = useMemo(() => {
     return (data?.usersByInstitution || []).filter(u => u.userType === 'student' && !u.isActive);
   }, [data]);
@@ -139,7 +153,6 @@ export default function StudentList() {
         <Sidebar user={user} />
         <main className="flex-1 p-6 md:p-10 max-w-7xl">
           
-          {/* CABEÇALHO COM NOVO BOTÃO DE INATIVOS */}
           <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-12 gap-4">
             <h2 className="text-4xl font-black text-slate-800 italic tracking-tight">Alunos TEA</h2>
             <div className="flex gap-3">
@@ -155,7 +168,7 @@ export default function StudentList() {
                 onClick={() => { setEditingId(null); setForm({reg:'', courseId: '', classId:'', firstName:'', lastName:'', photo: null}); setIsModalOpen(true); }} 
                 className="bg-indigo-600 text-white px-8 py-4 rounded-2xl font-bold shadow-lg hover:bg-indigo-700 transition-all"
               >
-                ➕ Nova Matrícula
+                ➕ Adicionar Estudante
               </button>
             </div>
           </div>
@@ -183,34 +196,46 @@ export default function StudentList() {
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            {filteredAndSortedStudents.map(s => (
-              <div key={s.id} className="bg-white p-8 rounded-[3rem] border border-slate-100 shadow-sm hover:shadow-2xl hover:-translate-y-1 transition-all duration-300 group overflow-hidden relative">
-                
-                {/* BOTÃO DE INATIVAR NO CARD */}
-                <button 
-                  onClick={(e) => { e.stopPropagation(); handleToggleStatus(s.id, false); }} 
-                  className="absolute top-6 right-6 text-red-400 hover:text-red-600 text-[10px] font-black uppercase tracking-widest z-20 transition-colors"
-                >
-                  Inativar
-                </button>
+            {filteredAndSortedStudents.map(s => {
+              const badge = getAdaptationBadge(s.teaProfile?.adaptationLevel);
+              return (
+                <div key={s.id} className="bg-white p-8 rounded-[3rem] border border-slate-100 shadow-sm hover:shadow-2xl hover:-translate-y-1 transition-all duration-300 group overflow-hidden relative flex flex-col justify-between">
+                  
+                  <button 
+                    onClick={(e) => { e.stopPropagation(); handleToggleStatus(s.id, false); }} 
+                    className="absolute top-6 right-6 text-red-400 hover:text-red-600 text-[10px] font-black uppercase tracking-widest z-20 transition-colors"
+                  >
+                    Inativar Estudante
+                  </button>
 
-                <div className="flex items-center gap-5 mb-8 relative z-10">
-                   {s.profileImage ? <img src={s.profileImage} className="w-20 h-20 rounded-[1.8rem] object-cover border-4 border-slate-50 shadow-sm" alt="Perfil" /> : <div className="w-20 h-20 rounded-[1.8rem] bg-indigo-50 flex items-center justify-center text-3xl font-black text-indigo-300">{s.firstName?.charAt(0) || '🎓'}</div>}
-                   <div className="overflow-hidden">
-                     <h3 className="font-black text-xl text-slate-800 truncate leading-tight">{s.firstName ? `${s.firstName} ${s.lastName}` : s.username}</h3>
-                     <div className="flex flex-col mt-1">
-                        <span className="text-[9px] font-black text-indigo-500 uppercase tracking-widest">{s.classGroup?.course?.name || 'S/ Curso'}</span>
-                        <span className="text-[9px] font-bold text-slate-400 uppercase">{s.classGroup?.name || 'S/ Turma'}</span>
-                     </div>
-                   </div>
+                  <div>
+                    <div className="flex items-center gap-5 mb-6 relative z-10">
+                       {s.profileImage ? <img src={s.profileImage} className="w-20 h-20 rounded-[1.8rem] object-cover border-4 border-slate-50 shadow-sm" alt="Perfil" /> : <div className="w-20 h-20 rounded-[1.8rem] bg-indigo-50 flex items-center justify-center text-3xl font-black text-indigo-300">{s.firstName?.charAt(0) || '🎓'}</div>}
+                       <div className="overflow-hidden">
+                         <h3 className="font-black text-xl text-slate-800 truncate leading-tight">{s.firstName ? `${s.firstName} ${s.lastName}` : s.username}</h3>
+                         <div className="flex flex-col mt-1">
+                            <span className="text-[9px] font-black text-indigo-500 uppercase tracking-widest">{s.classGroup?.course?.name || 'S/ Curso'}</span>
+                            <span className="text-[9px] font-bold text-slate-400 uppercase">{s.classGroup?.name || 'S/ Turma'}</span>
+                         </div>
+                       </div>
+                    </div>
+
+                    {/* --- FEEDBACK VISUAL DO NÍVEL DE ADAPTAÇÃO --- */}
+                    <div className="mb-6 relative z-10">
+                      <span className={`inline-block px-3 py-1 rounded-full text-[10px] font-black tracking-wider uppercase border ${badge.bg}`}>
+                        ⚡ Adaptação: {badge.label}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-col gap-3 relative z-10">
+                     <button onClick={() => handleOpenEdit(s)} className="w-full py-2.5 bg-slate-50 text-slate-500 rounded-xl font-bold text-[10px] uppercase hover:bg-indigo-50 hover:text-indigo-600 transition-colors">✏️ Editar Cadastro</button>
+                     <button onClick={() => navigate(`/students/${s.id}/dossie`)} className="w-full py-4 bg-slate-900 text-white rounded-2xl font-black text-xs uppercase hover:bg-indigo-600 transition-all shadow-lg">Abrir anamnese</button>
+                  </div>
+                  <div className="absolute -right-4 -bottom-4 text-8xl opacity-[0.03] font-black italic -rotate-12 select-none group-hover:scale-110 transition-transform">TEA</div>
                 </div>
-                <div className="flex flex-col gap-3 relative z-10">
-                   <button onClick={() => handleOpenEdit(s)} className="w-full py-2.5 bg-slate-50 text-slate-500 rounded-xl font-bold text-[10px] uppercase hover:bg-indigo-50 hover:text-indigo-600 transition-colors">✏️ Editar Cadastro</button>
-                   <button onClick={() => navigate(`/students/${s.id}/dossie`)} className="w-full py-4 bg-slate-900 text-white rounded-2xl font-black text-xs uppercase hover:bg-indigo-600 transition-all shadow-lg">Abrir Dossiê PDI</button>
-                </div>
-                <div className="absolute -right-4 -bottom-4 text-8xl opacity-[0.03] font-black italic -rotate-12 select-none group-hover:scale-110 transition-transform">TEA</div>
-              </div>
-            ))}
+              );
+            })}
           </div>
 
           {/* MODAL MATRÍCULA E EDIÇÃO */}
@@ -259,7 +284,7 @@ export default function StudentList() {
             </div>
           )}
 
-          {/* NOVO MODAL: ALUNOS INATIVOS */}
+          {/* MODAL: ALUNOS INATIVOS */}
           {showInactiveModal && (
             <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-[100] p-4">
               <div className="bg-white p-10 rounded-[3rem] w-full max-w-lg shadow-2xl animate-in zoom-in duration-200">
@@ -276,7 +301,7 @@ export default function StudentList() {
                         onClick={() => handleToggleStatus(student.id, true)} 
                         className="bg-emerald-500 hover:bg-emerald-600 text-white px-5 py-3 rounded-xl text-xs font-bold shadow-sm transition-all"
                       >
-                        Ativar
+                        Ativar Estudante
                       </button>
                     </div>
                   ))}

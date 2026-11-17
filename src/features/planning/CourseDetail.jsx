@@ -112,7 +112,7 @@ export default function CourseDetail() {
               <div className="bg-white w-full max-w-2xl rounded-[3.5rem] p-12 shadow-2xl animate-in zoom-in duration-200 overflow-y-auto max-h-[90vh]">
                 <h3 className="text-3xl font-black mb-8 text-slate-800 italic">Configurar Turma</h3>
                 <input className="w-full p-5 bg-slate-50 border-none rounded-2xl font-bold text-lg focus:ring-2 focus:ring-indigo-500 outline-none mb-8 shadow-inner" placeholder="Ex: 2º Ano Informática B" value={className} onChange={e => setClassName(e.target.value)} />
-                
+                {/* 
                 <div className="bg-slate-50 p-8 rounded-[2.5rem] border-2 border-dashed border-slate-200 mb-8 text-center">
                   <div className="grid grid-cols-2 gap-4 mb-5">
                     <select className="p-4 bg-white rounded-2xl border-none shadow-sm font-bold text-slate-700" value={currentAssign.subjectId} onChange={e => setCurrentAssign({...currentAssign, subjectId: e.target.value})}>
@@ -126,7 +126,7 @@ export default function CourseDetail() {
                   </div>
                   <button onClick={handleAddAssignment} className="w-full py-4 bg-white border border-indigo-100 text-indigo-600 rounded-2xl font-black hover:bg-indigo-50 transition-colors">+ Vincular na Grade</button>
                 </div>
-
+                */}
                 <div className="space-y-3 mb-10">
                   {tempAssignments.map((a, i) => (
                     <div key={i} className="flex justify-between items-center p-5 bg-indigo-50 rounded-2xl border border-indigo-100">

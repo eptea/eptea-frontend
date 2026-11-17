@@ -6,7 +6,7 @@ export function ModalDossie({ form, setForm, onClose, onSave }) {
         { id: 'educationalHistory', label: 'Trajetória Escolar' },
         { id: 'pastAdaptations', label: 'Adaptações Anteriores' },
         { id: 'institutionalHistory', label: 'Histórico Institucional' },
-        { id: 'challengesAndTriggers', label: 'Gatilhos e Dificuldades' },
+        { id: 'challengesAndTriggers', label: 'Particularidades' },
         { id: 'strengthsAndInterests', label: 'Hiperfoco e Habilidades' },
         { id: 'communicationProfile', label: 'Perfil de Comunicação' },
         { id: 'healthAndNutrition', label: 'Saúde e Nutrição' },
