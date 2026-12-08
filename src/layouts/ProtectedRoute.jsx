@@ -1,13 +1,22 @@
 // src/layouts/ProtectedRoute.jsx
-import { Navigate, Outlet } from 'react-router-dom';
+import { Navigate, Outlet } from "react-router-dom";
+import { useAuth } from "../context/AuthContext";
 
-export const ProtectedRoute = () => {
-  const token = localStorage.getItem('token');
+export const ProtectedRoute = ({ allowedRoles }) => {
+  const token = localStorage.getItem("token");
+  const { user, loading } = useAuth();
 
   if (!token) {
-    // Se não tem token, chuta pro login
     return <Navigate to="/" replace />;
   }
 
-  return <Outlet />; // Renderiza a página protegida
+  if (loading) {
+    return null;
+  }
+
+  if (allowedRoles && user?.userType && !allowedRoles.includes(user.userType)) {
+    return <Navigate to="/dashboard" replace />;
+  }
+
+  return <Outlet />;
 };

@@ -105,7 +105,7 @@ export default function Dashboard() {
   const [markAsRead] = useMutation(MARK_NOTIFICATION_AS_READ);
 
   const handleMarkAsRead = async (e, id) => {
-    e.stopPropagation(); // Evita disparar o clique do card ao clicar apenas no check
+    e.stopPropagation();
     try {
       await markAsRead({ variables: { id } });
       refetchNotifications();
@@ -130,8 +130,6 @@ export default function Dashboard() {
 
     if (studentId) {
       navigate(`/students/${studentId}/dossie`);
-    } else {
-      navigate("/students");
     }
   };
 
@@ -166,7 +164,9 @@ export default function Dashboard() {
   }, [statsData]);
 
   const notifications = notificationsData?.myNotifications || [];
-  const isTeacher = user?.userType === "teacher";
+  const userType = user?.userType;
+  const isTeacher = userType === "teacher";
+  const canViewAllStudents = userType === "aee" || userType === "management";
 
   if (userLoading) {
     return (
@@ -194,22 +194,26 @@ export default function Dashboard() {
             </p>
           </header>
 
-          {/* CARDS DE RESUMO (Clicáveis para ir direto à área da pendência) */}
+          {/* CARDS DE RESUMO */}
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-10">
             {isTeacher ? (
               <>
                 <StatCard
                   title="Planos Pendentes"
                   value={stats.pendingPeis}
-                  detail="Clique para abrir alunos e preencher PEI"
+                  detail={
+                    stats.pendingPeis > 0
+                      ? "Clique para abrir alunos e preencher PEI"
+                      : "Nenhum plano pendente no momento"
+                  }
                   icon="⚠️"
                   color={stats.pendingPeis > 0 ? "red" : "emerald"}
-                  onClick={() => navigate("/students")}
+                  onClick={stats.pendingPeis > 0 ? () => navigate("/students") : undefined}
                 />
                 <StatCard
                   title="Minhas Disciplinas"
                   value={stats.totalSubjects}
-                  detail="Clique para gerenciar turmas/componentes"
+                  detail="Clique para acessar cursos e turmas"
                   icon="📘"
                   color="indigo"
                   onClick={() => navigate("/courses")}
@@ -227,18 +231,30 @@ export default function Dashboard() {
                 <StatCard
                   title="Alunos"
                   value={stats.totalStudents}
-                  detail="Clique para ver todos os alunos"
+                  detail={
+                    canViewAllStudents
+                      ? "Clique para ver os alunos"
+                      : "Total da instituição"
+                  }
                   icon="🎓"
                   color="indigo"
-                  onClick={() => navigate("/students")}
+                  onClick={canViewAllStudents ? () => navigate("/students") : undefined}
                 />
                 <StatCard
                   title="Alunos Sem Acompanhamento"
                   value={stats.invisibleStudents}
-                  detail="Clique para abrir perfis e acompanhar"
+                  detail={
+                    canViewAllStudents && stats.invisibleStudents > 0
+                      ? "Clique para abrir alunos sem acompanhamento"
+                      : "Sem acompanhamento > 15 dias"
+                  }
                   icon="🧊"
                   color={stats.invisibleStudents > 0 ? "amber" : "emerald"}
-                  onClick={() => navigate("/students")}
+                  onClick={
+                    canViewAllStudents && stats.invisibleStudents > 0
+                      ? () => navigate("/students")
+                      : undefined
+                  }
                 />
                 <StatCard
                   title="Alertas Não Lidos"
@@ -269,22 +285,28 @@ export default function Dashboard() {
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 {notifications.map((n) => {
                   const badge = getPendingBadge(n.message);
+                  const studentId = extractNumericId(n?.student?.id);
+                  const hasTarget = Boolean(studentId);
 
                   return (
                     <div
                       key={n.id}
-                      role="button"
-                      tabIndex={0}
-                      onClick={() => handleOpenNotificationTarget(n)}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter" || e.key === " ") {
-                          e.preventDefault();
-                          handleOpenNotificationTarget(n);
-                        }
-                      }}
-                      className={`p-5 rounded-[2rem] border-l-8 transition-all hover:shadow-md hover:-translate-y-0.5 cursor-pointer relative ${
-                        n.isRead ? "opacity-65 grayscale-[40%]" : ""
-                      } ${
+                      role={hasTarget ? "button" : undefined}
+                      tabIndex={hasTarget ? 0 : undefined}
+                      onClick={hasTarget ? () => handleOpenNotificationTarget(n) : undefined}
+                      onKeyDown={
+                        hasTarget
+                          ? (e) => {
+                              if (e.key === "Enter" || e.key === " ") {
+                                e.preventDefault();
+                                handleOpenNotificationTarget(n);
+                              }
+                            }
+                          : undefined
+                      }
+                      className={`p-5 rounded-[2rem] border-l-8 transition-all relative ${
+                        hasTarget ? "hover:shadow-md hover:-translate-y-0.5 cursor-pointer" : ""
+                      } ${n.isRead ? "opacity-65 grayscale-[40%]" : ""} ${
                         n.changeLevel === "HIGH"
                           ? "bg-red-50 border-red-500 shadow-red-50"
                           : n.changeLevel === "MEDIUM"
@@ -292,7 +314,6 @@ export default function Dashboard() {
                           : "bg-slate-50 border-slate-300"
                       }`}
                     >
-                      {/* Botão de Check (Só aparece se NÃO estiver lida) */}
                       {!n.isRead && (
                         <button
                           type="button"
@@ -338,9 +359,11 @@ export default function Dashboard() {
                           </span>
                         </div>
 
-                        <span className="text-[11px] font-black text-indigo-600 uppercase tracking-wider mr-9">
-                          Abrir →
-                        </span>
+                        {hasTarget && (
+                          <span className="text-[11px] font-black text-indigo-600 uppercase tracking-wider mr-9">
+                            Abrir →
+                          </span>
+                        )}
                       </div>
                     </div>
                   );
@@ -383,8 +406,8 @@ function StatCard({ title, value, detail, icon, color, onClick }) {
             }
           : undefined
       }
-      className={`bg-white p-8 rounded-[2.5rem] border ${bgClasses[2]} shadow-sm transition-all hover:shadow-md ${
-        isClickable ? "cursor-pointer hover:-translate-y-0.5" : ""
+      className={`bg-white p-8 rounded-[2.5rem] border ${bgClasses[2]} shadow-sm transition-all ${
+        isClickable ? "cursor-pointer hover:shadow-md hover:-translate-y-0.5" : ""
       }`}
     >
       <div
