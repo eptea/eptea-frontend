@@ -162,6 +162,22 @@ export default function StudentDossie() {
   const student = data?.userById;
   const plan = data?.subjectAccessibilityPlan;
 
+
+  const isPlanFilled = Boolean(plan?.programmaticContent && plan.programmaticContent.trim().length > 0);
+
+  const handleOpenAda = () => {
+    if (!isPlanFilled) {
+      Swal.fire({
+        icon: "warning",
+        title: "Plano Pendente",
+        text: "Preencha primeiro o Plano de Acessibilidade da disciplina (botão 'Ajustar') para liberar a Assistente Ada.",
+        confirmButtonColor: "#4f46e5"
+      });
+      return;
+    }
+    setIsAdaOpen(true);
+  };
+
   return (
     <div className="min-h-screen bg-[#F8FAFC]">
       <NavBar user={user} />
@@ -272,16 +288,20 @@ export default function StudentDossie() {
         </main>
       </div>
 
-      {/* BOTÃO ADA E MODAIS */}
+      {/* BOTÃO ADA COM TRAVA VISUAL */}
       {currentSubjectId && ["teacher", "aee"].includes(user?.userType) && (
         <button 
-          onClick={() => setIsAdaOpen(true)} 
-          className="fixed bottom-10 right-10 w-16 h-16 bg-indigo-600 text-white rounded-full shadow-2xl flex items-center justify-center hover:scale-110 active:scale-95 transition-all z-50 text-2xl"
+          onClick={handleOpenAda} 
+          title={isPlanFilled ? "Abrir Assistente Ada" : "Preencha o Plano da Disciplina para liberar"}
+          className={`fixed bottom-10 right-10 w-16 h-16 rounded-full shadow-2xl flex items-center justify-center transition-all z-50 text-2xl ${
+            isPlanFilled 
+              ? "bg-indigo-600 text-white hover:scale-110 active:scale-95 cursor-pointer" 
+              : "bg-slate-300 text-slate-500 cursor-not-allowed opacity-80"
+          }`}
         >
-          ✨
+          {isPlanFilled ? "✨" : "🔒"}
         </button>
       )}
-      
       {isEditingGlobal && <ModalDossie form={form} setForm={setForm} onClose={() => setIsEditingGlobal(false)} onSave={handleSaveGlobal} />}
       {isEditingSubject && <ModalSubjectPlan form={subjectForm} setForm={setSubjectForm} onClose={() => setIsEditingSubject(false)} onSave={handleSaveSubject} />}
       
