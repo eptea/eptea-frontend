@@ -365,7 +365,7 @@ export default function StudentDossie() {
                     value={form.educationalHistory}
                   />
                   <DossieField
-                    title="Gatilhos"
+                    title="Particularidades"
                     icon="⚡"
                     value={form.challengesAndTriggers}
                   />

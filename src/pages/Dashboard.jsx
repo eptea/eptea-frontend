@@ -1,4 +1,5 @@
 import React, { useMemo } from "react";
+import { useNavigate } from "react-router-dom";
 import { useQuery, useMutation, gql } from "@apollo/client";
 import NavBar from "../layouts/Navbar";
 import Sidebar from "../layouts/Sidebar";
@@ -37,15 +38,65 @@ const MARK_NOTIFICATION_AS_READ = gql`
   }
 `;
 
+/* ================= HELPERS ================= */
+
+function extractNumericId(relayOrRawId) {
+  if (!relayOrRawId) return null;
+  const str = String(relayOrRawId);
+  if (/^\d+$/.test(str)) return str;
+
+  try {
+    const decoded = atob(str);
+    const parts = decoded.split(":");
+    const lastPart = parts[parts.length - 1];
+    return /^\d+$/.test(lastPart) ? lastPart : str;
+  } catch {
+    return str;
+  }
+}
+
+function getPendingBadge(message = "") {
+  const lower = message.toLowerCase();
+
+  if (lower.includes("pei") || lower.includes("plano") || lower.includes("acessibilidade")) {
+    return {
+      label: "Pendência: Plano / PEI",
+      badgeClass: "bg-amber-100 text-amber-800 border-amber-200",
+    };
+  }
+  if (lower.includes("aee") || lower.includes("atendimento") || lower.includes("frequência")) {
+    return {
+      label: "Acompanhamento AEE",
+      badgeClass: "bg-indigo-100 text-indigo-800 border-indigo-200",
+    };
+  }
+  if (lower.includes("documento") || lower.includes("laudo") || lower.includes("anexo")) {
+    return {
+      label: "Documento / Laudo",
+      badgeClass: "bg-purple-100 text-purple-800 border-purple-200",
+    };
+  }
+  if (lower.includes("observação") || lower.includes("crise") || lower.includes("alerta")) {
+    return {
+      label: "Alerta Pedagógico",
+      badgeClass: "bg-red-100 text-red-800 border-red-200",
+    };
+  }
+
+  return {
+    label: "Atualização do Aluno",
+    badgeClass: "bg-slate-200 text-slate-700 border-slate-300",
+  };
+}
+
 export default function Dashboard() {
+  const navigate = useNavigate();
   const { user, loading: userLoading } = useAuth();
 
-  // Query de Estatísticas
   const { data: statsData, refetch: refetchStats } = useQuery(GET_DASHBOARD_STATS, {
     fetchPolicy: "network-only",
   });
 
-  // Query do Mural (Polling a cada 60 segundos para poupar o servidor)
   const { data: notificationsData, refetch: refetchNotifications } = useQuery(GET_NOTIFICATIONS, {
     pollInterval: 60000,
     fetchPolicy: "network-only",
@@ -53,27 +104,44 @@ export default function Dashboard() {
 
   const [markAsRead] = useMutation(MARK_NOTIFICATION_AS_READ);
 
-  const handleMarkAsRead = async (id) => {
+  const handleMarkAsRead = async (e, id) => {
+    e.stopPropagation(); // Evita disparar o clique do card ao clicar apenas no check
     try {
       await markAsRead({ variables: { id } });
-      // Atualiza o mural e o contador numérico instantaneamente
       refetchNotifications();
       refetchStats();
-    } catch (e) {
-      console.error("Erro ao marcar notificação:", e);
+    } catch (err) {
+      console.error("Erro ao marcar notificação:", err);
     }
   };
 
-  /* ================= PROCESSAMENTO DE DADOS ================= */
+  const handleOpenNotificationTarget = async (notification) => {
+    const studentId = extractNumericId(notification?.student?.id);
 
-  // Faz o parse do JSON vindo do Django e define valores padrão para evitar erros
+    if (!notification.isRead) {
+      try {
+        await markAsRead({ variables: { id: notification.id } });
+        refetchNotifications();
+        refetchStats();
+      } catch (err) {
+        console.error("Erro ao marcar notificação como lida:", err);
+      }
+    }
+
+    if (studentId) {
+      navigate(`/students/${studentId}/dossie`);
+    } else {
+      navigate("/students");
+    }
+  };
+
   const stats = useMemo(() => {
     const defaultStats = {
       totalStudents: 0,
       totalTeachers: 0,
       notificationsCount: 0,
-      pendingPeis: 0, // Novo: Radar de PEIs Pendentes
-      invisibleStudents: 0, // Novo: Termômetro de Invisíveis
+      pendingPeis: 0,
+      invisibleStudents: 0,
       totalSubjects: 0,
       totalClasses: 0,
       totalCourses: 0,
@@ -108,8 +176,6 @@ export default function Dashboard() {
     );
   }
 
-  /* ================= RENDERIZAÇÃO ================= */
-
   return (
     <div className="min-h-screen bg-[#F8FAFC]">
       <NavBar user={user} />
@@ -128,29 +194,30 @@ export default function Dashboard() {
             </p>
           </header>
 
-          {/* CARDS DE RESUMO (Condicionais por tipo de usuário) */}
+          {/* CARDS DE RESUMO (Clicáveis para ir direto à área da pendência) */}
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-10">
             {isTeacher ? (
               <>
-                {/* Professor vê os PEIs pendentes */}
                 <StatCard
                   title="Planos Pendentes"
                   value={stats.pendingPeis}
-                  detail="Falta criar ou atualizar PEI"
+                  detail="Clique para abrir alunos e preencher PEI"
                   icon="⚠️"
                   color={stats.pendingPeis > 0 ? "red" : "emerald"}
+                  onClick={() => navigate("/students")}
                 />
                 <StatCard
                   title="Minhas Disciplinas"
                   value={stats.totalSubjects}
-                  detail="Componentes ativos"
+                  detail="Clique para gerenciar turmas/componentes"
                   icon="📘"
                   color="indigo"
+                  onClick={() => navigate("/courses")}
                 />
                 <StatCard
                   title="Alertas"
                   value={stats.notificationsCount}
-                  detail="Atualizações não lidas"
+                  detail="Atualizações não lidas no mural"
                   icon="🔔"
                   color="blue"
                 />
@@ -160,21 +227,22 @@ export default function Dashboard() {
                 <StatCard
                   title="Alunos"
                   value={stats.totalStudents}
-                  detail="Total da instituição"
+                  detail="Clique para ver todos os alunos"
                   icon="🎓"
                   color="indigo"
+                  onClick={() => navigate("/students")}
                 />
-                {/* Gestão vê os alunos invisíveis */}
                 <StatCard
-                  title="Alunos Invisíveis"
+                  title="Alunos Sem Acompanhamento"
                   value={stats.invisibleStudents}
-                  detail="Sem acompanhamento > 15 dias"
+                  detail="Clique para abrir perfis e acompanhar"
                   icon="🧊"
                   color={stats.invisibleStudents > 0 ? "amber" : "emerald"}
+                  onClick={() => navigate("/students")}
                 />
                 <StatCard
                   title="Alertas Não Lidos"
-                  value={stats.notificationsCount} 
+                  value={stats.notificationsCount}
                   detail="Avisos do mural"
                   icon="🔔"
                   color="blue"
@@ -183,11 +251,11 @@ export default function Dashboard() {
             )}
           </div>
 
-          {/* MURAL DE ATUALIZAÇÕES (NOTIFICAÇÕES DO AEE) */}
+          {/* MURAL DE PENDÊNCIAS E ATUALIZAÇÕES */}
           <div className="bg-white p-8 rounded-[3rem] shadow-sm border border-slate-100">
             <div className="flex items-center justify-between mb-8">
               <h2 className="text-xl font-black text-slate-800 italic text-center md:text-left">
-                Mural de Atualizações
+                Mural de Pendências e Atualizações
               </h2>
             </div>
 
@@ -199,61 +267,84 @@ export default function Dashboard() {
               </div>
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {notifications.map((n) => (
-                  <div
-                    key={n.id}
-                    className={`p-5 rounded-[2rem] border-l-8 transition-all hover:shadow-md relative ${
-                      n.isRead ? "opacity-60 grayscale-[50%]" : ""
-                    } ${
-                      n.changeLevel === "HIGH"
-                        ? "bg-red-50 border-red-500 shadow-red-50"
-                        : n.changeLevel === "MEDIUM"
-                        ? "bg-amber-50 border-amber-500 shadow-amber-50"
-                        : "bg-slate-50 border-slate-300"
-                    }`}
-                  >
-                    {/* Botão de Check (Só aparece se NÃO estiver lida) */}
-                    {!n.isRead && (
-                      <button
-                        onClick={() => handleMarkAsRead(n.id)}
-                        className="absolute bottom-5 right-5 w-8 h-8 flex items-center justify-center bg-white rounded-full text-emerald-500 shadow hover:bg-emerald-50 hover:scale-110 transition-all"
-                        title="Marcar como visto"
-                      >
-                        ✔️
-                      </button>
-                    )}
+                {notifications.map((n) => {
+                  const badge = getPendingBadge(n.message);
 
-                    <div className="flex justify-between items-start mb-3">
-                      <span className="text-[10px] font-black uppercase text-slate-400 tracking-tighter">
-                        {new Date(n.createdAt).toLocaleDateString()} •{" "}
-                        {new Date(n.createdAt).toLocaleTimeString([], {
-                          hour: "2-digit",
-                          minute: "2-digit",
-                        })}
-                      </span>
-                      {n.changeLevel === "HIGH" && !n.isRead && (
-                        <span className="text-red-500 animate-pulse">⚠️</span>
-                      )}
-                    </div>
-
-                    <p
-                      className={`text-sm font-bold leading-tight mb-4 ${
-                        n.isRead ? "text-slate-500" : "text-slate-700"
+                  return (
+                    <div
+                      key={n.id}
+                      role="button"
+                      tabIndex={0}
+                      onClick={() => handleOpenNotificationTarget(n)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" || e.key === " ") {
+                          e.preventDefault();
+                          handleOpenNotificationTarget(n);
+                        }
+                      }}
+                      className={`p-5 rounded-[2rem] border-l-8 transition-all hover:shadow-md hover:-translate-y-0.5 cursor-pointer relative ${
+                        n.isRead ? "opacity-65 grayscale-[40%]" : ""
+                      } ${
+                        n.changeLevel === "HIGH"
+                          ? "bg-red-50 border-red-500 shadow-red-50"
+                          : n.changeLevel === "MEDIUM"
+                          ? "bg-amber-50 border-amber-500 shadow-amber-50"
+                          : "bg-slate-50 border-slate-300"
                       }`}
                     >
-                      {n.message}
-                    </p>
+                      {/* Botão de Check (Só aparece se NÃO estiver lida) */}
+                      {!n.isRead && (
+                        <button
+                          type="button"
+                          onClick={(e) => handleMarkAsRead(e, n.id)}
+                          className="absolute bottom-5 right-5 w-8 h-8 flex items-center justify-center bg-white rounded-full text-emerald-500 shadow hover:bg-emerald-50 hover:scale-110 transition-all z-10"
+                          title="Marcar como visto"
+                        >
+                          ✔️
+                        </button>
+                      )}
 
-                    <div className="flex items-center gap-3 bg-white/50 p-2 rounded-xl w-fit pr-4">
-                      <div className="w-8 h-8 rounded-full bg-indigo-600 text-white flex items-center justify-center text-xs font-black">
-                        {n.student?.firstName?.[0] || "?"}
+                      <div className="flex flex-wrap justify-between items-center gap-2 mb-3">
+                        <span
+                          className={`text-[10px] font-black uppercase px-2.5 py-1 rounded-full border ${badge.badgeClass}`}
+                        >
+                          {badge.label}
+                        </span>
+
+                        <span className="text-[10px] font-black uppercase text-slate-400 tracking-tighter">
+                          {new Date(n.createdAt).toLocaleDateString()} •{" "}
+                          {new Date(n.createdAt).toLocaleTimeString([], {
+                            hour: "2-digit",
+                            minute: "2-digit",
+                          })}
+                        </span>
                       </div>
-                      <span className="text-xs font-black text-slate-500 uppercase">
-                        {n.student?.firstName} {n.student?.lastName}
-                      </span>
+
+                      <p
+                        className={`text-sm font-bold leading-tight mb-4 ${
+                          n.isRead ? "text-slate-500" : "text-slate-700"
+                        }`}
+                      >
+                        {n.message}
+                      </p>
+
+                      <div className="flex items-center justify-between gap-3">
+                        <div className="flex items-center gap-3 bg-white/60 p-2 rounded-xl w-fit pr-4">
+                          <div className="w-8 h-8 rounded-full bg-indigo-600 text-white flex items-center justify-center text-xs font-black">
+                            {n.student?.firstName?.[0] || "?"}
+                          </div>
+                          <span className="text-xs font-black text-slate-600 uppercase">
+                            {n.student?.firstName} {n.student?.lastName}
+                          </span>
+                        </div>
+
+                        <span className="text-[11px] font-black text-indigo-600 uppercase tracking-wider mr-9">
+                          Abrir →
+                        </span>
+                      </div>
                     </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             )}
           </div>
@@ -265,7 +356,7 @@ export default function Dashboard() {
 
 /* ================= COMPONENTE STATCARD ================= */
 
-function StatCard({ title, value, detail, icon, color }) {
+function StatCard({ title, value, detail, icon, color, onClick }) {
   const colors = {
     indigo: "text-indigo-600 bg-indigo-50 border-indigo-100",
     emerald: "text-emerald-600 bg-emerald-50 border-emerald-100",
@@ -275,10 +366,26 @@ function StatCard({ title, value, detail, icon, color }) {
   };
 
   const bgClasses = colors[color] ? colors[color].split(" ") : colors["indigo"].split(" ");
+  const isClickable = typeof onClick === "function";
 
   return (
     <div
-      className={`bg-white p-8 rounded-[2.5rem] border ${bgClasses[2]} shadow-sm transition-all hover:shadow-md`}
+      role={isClickable ? "button" : undefined}
+      tabIndex={isClickable ? 0 : undefined}
+      onClick={onClick}
+      onKeyDown={
+        isClickable
+          ? (e) => {
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                onClick();
+              }
+            }
+          : undefined
+      }
+      className={`bg-white p-8 rounded-[2.5rem] border ${bgClasses[2]} shadow-sm transition-all hover:shadow-md ${
+        isClickable ? "cursor-pointer hover:-translate-y-0.5" : ""
+      }`}
     >
       <div
         className={`w-14 h-14 rounded-2xl flex items-center justify-center text-3xl mb-6 shadow-sm ${bgClasses[0]} ${bgClasses[1]}`}
@@ -291,7 +398,7 @@ function StatCard({ title, value, detail, icon, color }) {
       <p className="text-xs font-black text-slate-400 uppercase tracking-widest">
         {title}
       </p>
-      <p className="text-[10px] text-slate-300 font-bold italic mt-2">
+      <p className="text-[10px] text-slate-400 font-bold italic mt-2">
         {detail}
       </p>
     </div>
