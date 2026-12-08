@@ -1,5 +1,5 @@
-import React from "react";
-import { useNavigate } from "react-router-dom";
+import React, { useState } from "react";
+import { useNavigate, useLocation } from "react-router-dom";
 import NavBar from "../layouts/Navbar";
 import Sidebar from "../layouts/Sidebar";
 import { useAuth } from "../context/AuthContext";
@@ -12,12 +12,32 @@ const ROLE_LABELS = {
   superuser: "Administrador Global",
 };
 
+const SUPPORT_EMAIL = "eptea.ifbaiano@gmail.com";
+
 export default function AccessDenied() {
   const navigate = useNavigate();
+  const location = useLocation();
   const { user } = useAuth();
+  const [copied, setCopied] = useState(false);
 
   const currentRoleLabel =
     ROLE_LABELS[user?.userType] || user?.userType || "Usuário autenticado";
+
+  const mailtoHref = `mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent(
+    `Solicitação de verificação de permissão — ${location.pathname}`
+  )}&body=${encodeURIComponent(
+    `Olá equipe de suporte,\n\nAcredito que houve um bloqueio indevido de acesso na plataforma.\n\n- Rota: ${location.pathname}\n- Usuário: ${user?.username || "não identificado"}\n- Perfil atual: ${currentRoleLabel}\n- Instituição: ${user?.institution?.name || "não identificada"}\n\nDetalhes adicionais:\n`
+  )}`;
+
+  const handleCopyEmail = async () => {
+    try {
+      await navigator.clipboard.writeText(SUPPORT_EMAIL);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2500);
+    } catch {
+      setCopied(false);
+    }
+  };
 
   return (
     <div className="min-h-screen bg-[#F8FAFC] text-slate-800">
@@ -123,6 +143,42 @@ export default function AccessDenied() {
                   administrativas aptas a proteger os dados pessoais de acessos não
                   autorizados...” — LGPD, Art. 46.
                 </blockquote>
+              </div>
+
+              {/* Suporte */}
+              <div className="rounded-3xl bg-indigo-50/70 border border-indigo-100 p-5 flex flex-wrap items-center justify-between gap-4">
+                <div className="space-y-1">
+                  <p className="text-sm font-extrabold text-slate-800">
+                    Acredita ser um erro? Contate o suporte.
+                  </p>
+                  <p className="text-xs text-slate-600">
+                    Se o seu perfil deveria ter acesso a esta área, envie um e-mail para{" "}
+                    <a
+                      href={mailtoHref}
+                      className="font-bold text-indigo-700 underline hover:text-indigo-800"
+                    >
+                      {SUPPORT_EMAIL}
+                    </a>
+                    .
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={handleCopyEmail}
+                    className="px-3.5 py-2 rounded-xl text-xs font-bold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 transition-colors cursor-pointer"
+                  >
+                    {copied ? "E-mail copiado!" : "Copiar e-mail"}
+                  </button>
+
+                  <a
+                    href={mailtoHref}
+                    className="px-4 py-2 rounded-xl text-xs font-black text-white bg-indigo-600 hover:bg-indigo-700 transition-colors"
+                  >
+                    Contatar suporte →
+                  </a>
+                </div>
               </div>
 
               {/* Ações */}
