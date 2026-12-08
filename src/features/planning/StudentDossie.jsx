@@ -245,17 +245,17 @@ export default function StudentDossie() {
   );
 
   const handleOpenAda = () => {
-    if (!isPlanFilled) {
-      Swal.fire({
-        icon: "warning",
-        title: "Plano Pendente",
-        text: "Preencha primeiro o Plano de Acessibilidade da disciplina (botão 'Ajustar') para liberar a Assistente Ada.",
-        confirmButtonColor: "#4f46e5",
-      });
-      return;
-    }
-    setIsAdaOpen(true);
-  };
+  if (!isPlanFilled && user?.userType !== "teacher") {
+    Swal.fire({
+      icon: "warning",
+      title: "Plano Pendente",
+      text: "Aguarde o professor preencher o Plano de Acessibilidade da disciplina para liberar a Assistente Ada.",
+      confirmButtonColor: "#4f46e5",
+    });
+    return;
+  }
+  setIsAdaOpen(true);
+};
 
   return (
     <div className="min-h-screen bg-[#F8FAFC]">
