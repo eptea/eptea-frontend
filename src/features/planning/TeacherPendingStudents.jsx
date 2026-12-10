@@ -5,8 +5,13 @@ import NavBar from "../../layouts/Navbar";
 import Sidebar from "../../layouts/Sidebar";
 import { useAuth } from "../../context/AuthContext";
 
-const GET_TEACHER_PENDING_DATA = gql`
-  query GetTeacherPendingData {
+const GET_PENDING_PLAN_STUDENTS_DATA = gql`
+  query GetPendingPlanStudentsData(
+    $courseId: ID
+    $classGroupId: ID
+    $teacherId: ID
+    $includeTeachers: Boolean!
+  ) {
     myCourses {
       id
       name
@@ -31,16 +36,36 @@ const GET_TEACHER_PENDING_DATA = gql`
           username
         }
       }
-      students {
+    }
+    usersByInstitution @include(if: $includeTeachers) {
+      id
+      firstName
+      lastName
+      username
+      userType
+      isActive
+    }
+    pendingPlanStudents(
+      courseId: $courseId
+      classGroupId: $classGroupId
+      teacherId: $teacherId
+    ) {
+      id
+      firstName
+      lastName
+      username
+      profileImage
+      isActive
+      classGroup {
         id
-        firstName
-        lastName
-        username
-        profileImage
-        isActive
-        teaProfile {
-          adaptationLevel
+        name
+        course {
+          id
+          name
         }
+      }
+      teaProfile {
+        adaptationLevel
       }
     }
   }
@@ -92,30 +117,29 @@ export default function TeacherPendingStudents() {
   const isAeeOrManagement =
     user?.userType === "aee" || user?.userType === "management" || Boolean(user?.isSuperuser);
 
-  const { data, loading, error } = useQuery(GET_TEACHER_PENDING_DATA, {
-    fetchPolicy: "network-only",
-  });
-
   const [filterCourseId, setFilterCourseId] = useState("");
   const [filterClassId, setFilterClassId] = useState("");
   const [filterTeacherId, setFilterTeacherId] = useState("");
   const [sortOrder, setSortOrder] = useState("asc");
 
-  const teachersInClasses = useMemo(() => {
-    const map = new Map();
-    for (const cls of data?.myClasses || []) {
-      for (const assign of cls.teachingassignmentSet || []) {
-        const t = assign.teacher;
-        if (t?.id && !map.has(t.id)) {
-          map.set(t.id, t);
-        }
-      }
-    }
-    return Array.from(map.values()).sort((a, b) =>
-      `${a.firstName || ""} ${a.lastName || ""}`.localeCompare(
-        `${b.firstName || ""} ${b.lastName || ""}`
-      )
-    );
+  const { data, loading, error } = useQuery(GET_PENDING_PLAN_STUDENTS_DATA, {
+    variables: {
+      courseId: filterCourseId || null,
+      classGroupId: filterClassId || null,
+      teacherId: isAeeOrManagement ? filterTeacherId || null : null,
+      includeTeachers: isAeeOrManagement,
+    },
+    fetchPolicy: "network-only",
+  });
+
+  const teachersList = useMemo(() => {
+    return (data?.usersByInstitution || [])
+      .filter((u) => u.userType === "teacher" && u.isActive !== false)
+      .sort((a, b) =>
+        `${a.firstName || ""} ${a.lastName || ""}`.localeCompare(
+          `${b.firstName || ""} ${b.lastName || ""}`
+        )
+      );
   }, [data]);
 
   const availableClassesForFilter = useMemo(() => {
@@ -124,70 +148,44 @@ export default function TeacherPendingStudents() {
     return classes.filter((c) => c.course?.id === filterCourseId);
   }, [data, filterCourseId]);
 
-  const filteredAndSortedStudents = useMemo(() => {
-    const classes = data?.myClasses || [];
+  const subjectsByClassId = useMemo(() => {
     const map = new Map();
-
-    for (const cls of classes) {
-      if (filterCourseId && cls.course?.id !== filterCourseId) continue;
-      if (filterClassId && cls.id !== filterClassId) continue;
-
-      const assignments = (cls.teachingassignmentSet || []).filter((a) => {
-        if (!a?.subject) return false;
-        if (isAeeOrManagement && filterTeacherId) {
-          return a.teacher?.id === filterTeacherId;
+    for (const cls of data?.myClasses || []) {
+      const cId = extractNumericId(cls.id);
+      const list = [];
+      for (const a of cls.teachingassignmentSet || []) {
+        if (!a?.subject) continue;
+        if (isAeeOrManagement && filterTeacherId && a.teacher?.id !== filterTeacherId) {
+          continue;
         }
-        return true;
-      });
-
-      if (isAeeOrManagement && filterTeacherId && assignments.length === 0) {
-        continue;
+        list.push({
+          id: extractNumericId(a.subject.id),
+          name: a.subject.name,
+          classId: cId,
+        });
       }
-
-      const subjects = assignments.map((a) => a.subject);
-
-      for (const st of cls.students || []) {
-        if (st.isActive === false) continue;
-        const numericId = extractNumericId(st.id);
-        const existing = map.get(numericId);
-
-        if (!existing) {
-          map.set(numericId, {
-            id: numericId,
-            firstName: st.firstName || "",
-            lastName: st.lastName || "",
-            username: st.username || "",
-            profileImage: st.profileImage || null,
-            adaptationLevel: st.teaProfile?.adaptationLevel || null,
-            courseName: cls.course?.name || "S/ Curso",
-            classNames: [cls.name],
-            subjects: subjects.map((s) => ({
-              id: extractNumericId(s.id),
-              name: s.name,
-              classId: extractNumericId(cls.id),
-            })),
-          });
-        } else {
-          if (!existing.classNames.includes(cls.name)) {
-            existing.classNames.push(cls.name);
-          }
-          for (const s of subjects) {
-            const sId = extractNumericId(s.id);
-            const cId = extractNumericId(cls.id);
-            if (!existing.subjects.some((item) => item.id === sId && item.classId === cId)) {
-              existing.subjects.push({ id: sId, name: s.name, classId: cId });
-            }
-          }
-        }
-      }
+      map.set(cId, list);
     }
+    return map;
+  }, [data, isAeeOrManagement, filterTeacherId]);
 
-    return Array.from(map.values()).sort((a, b) => {
-      const nameA = (a.firstName || a.username).toLowerCase();
-      const nameB = (b.firstName || b.username).toLowerCase();
-      return sortOrder === "asc" ? nameA.localeCompare(nameB) : nameB.localeCompare(nameA);
-    });
-  }, [data, filterCourseId, filterClassId, filterTeacherId, isAeeOrManagement, sortOrder]);
+  const filteredAndSortedStudents = useMemo(() => {
+    const list = (data?.pendingPlanStudents || []).filter((u) => u.isActive !== false);
+    return [...list]
+      .map((s) => {
+        const classId = extractNumericId(s.classGroup?.id);
+        return {
+          ...s,
+          numericId: extractNumericId(s.id),
+          subjects: subjectsByClassId.get(classId) || [],
+        };
+      })
+      .sort((a, b) => {
+        const nameA = (a.firstName || a.username).toLowerCase();
+        const nameB = (b.firstName || b.username).toLowerCase();
+        return sortOrder === "asc" ? nameA.localeCompare(nameB) : nameB.localeCompare(nameA);
+      });
+  }, [data, subjectsByClassId, sortOrder]);
 
   if (loading || authLoading) {
     return (
@@ -208,11 +206,16 @@ export default function TeacherPendingStudents() {
         <Sidebar user={user} />
         <main className="flex-1 p-6 md:p-10 max-w-7xl">
           <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-12 gap-4">
-            <h2 className="text-4xl font-black text-slate-800 italic tracking-tight">
-              {isAeeOrManagement
-                ? "Planos Sem Preenchimento (Todos os Docentes)"
-                : "Alunos das Minhas Disciplinas"}
-            </h2>
+            <div>
+              <h2 className="text-4xl font-black text-slate-800 italic tracking-tight">
+                {isAeeOrManagement
+                  ? "Planos Sem Preenchimento"
+                  : "Alunos com Planos Pendentes"}
+              </h2>
+              <p className="text-xs font-bold text-slate-400 uppercase tracking-widest mt-1">
+                {filteredAndSortedStudents.length} aluno(s) com plano sem preenchimento no filtro atual
+              </p>
+            </div>
             <button
               type="button"
               onClick={() => navigate("/dashboard")}
@@ -277,7 +280,7 @@ export default function TeacherPendingStudents() {
                   className="w-full p-3 bg-slate-50 border-none rounded-xl font-bold text-slate-700 outline-none focus:ring-2 focus:ring-indigo-500"
                 >
                   <option value="">Todos os docentes</option>
-                  {teachersInClasses.map((t) => (
+                  {teachersList.map((t) => (
                     <option key={t.id} value={t.id}>
                       {t.firstName ? `${t.firstName} ${t.lastName}` : t.username}
                     </option>
@@ -315,7 +318,7 @@ export default function TeacherPendingStudents() {
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
             {filteredAndSortedStudents.map((s) => {
-              const badge = getAdaptationBadge(s.adaptationLevel);
+              const badge = getAdaptationBadge(s.teaProfile?.adaptationLevel);
               return (
                 <div
                   key={s.id}
@@ -340,10 +343,10 @@ export default function TeacherPendingStudents() {
                         </h3>
                         <div className="flex flex-col mt-1">
                           <span className="text-[9px] font-black text-indigo-500 uppercase tracking-widest">
-                            {s.courseName}
+                            {s.classGroup?.course?.name || "S/ Curso"}
                           </span>
                           <span className="text-[9px] font-bold text-slate-400 uppercase">
-                            {s.classNames.join(", ") || "S/ Turma"}
+                            {s.classGroup?.name || "S/ Turma"}
                           </span>
                         </div>
                       </div>
@@ -378,7 +381,7 @@ export default function TeacherPendingStudents() {
                   <div className="flex flex-col gap-3 relative z-10">
                     <button
                       type="button"
-                      onClick={() => navigate(`/students/${s.id}/dossie`)}
+                      onClick={() => navigate(`/students/${s.numericId}/dossie`)}
                       className="w-full py-4 bg-slate-900 text-white rounded-2xl font-black text-xs uppercase hover:bg-indigo-600 transition-all shadow-lg cursor-pointer"
                     >
                       Abrir anamnese
