@@ -80,6 +80,19 @@ const GET_STUDENT_DOSSIE = gql`
       methodology
       evaluation
     }
+
+    studentPei(
+      studentId: $id
+      subjectId: $subjectId
+      teacherId: $teacherId
+    ) {
+      id
+      pedagogicalJustification
+      adaptedContents
+      goalsAndSkills
+      methodologyAndResources
+      evaluation
+    }
   }
 `;
 
@@ -142,6 +155,38 @@ const UPDATE_SUBJECT_PLAN = gql`
   }
 `;
 
+const UPDATE_STUDENT_PEI = gql`
+  mutation UpdateStudentPei(
+    $studentId: ID!
+    $subjectId: ID!
+    $pedagogicalJustification: String
+    $adaptedContents: String
+    $goalsAndSkills: String
+    $methodologyAndResources: String
+    $evaluation: String
+  ) {
+    updateStudentPei(
+      studentId: $studentId
+      subjectId: $subjectId
+      pedagogicalJustification: $pedagogicalJustification
+      adaptedContents: $adaptedContents
+      goalsAndSkills: $goalsAndSkills
+      methodologyAndResources: $methodologyAndResources
+      evaluation: $evaluation
+    ) {
+      success
+      pei {
+        id
+        pedagogicalJustification
+        adaptedContents
+        goalsAndSkills
+        methodologyAndResources
+        evaluation
+      }
+    }
+  }
+`;
+
 const IMPORT_PLAN_PDF = gql`
   mutation ImportPlanPdf($studentId: ID!, $subjectId: ID!, $pdfFile: Upload!) {
     importSubjectPlanFromPdf(
@@ -169,11 +214,12 @@ const IMPORT_PEI_PDF = gql`
       pdfFile: $pdfFile
     ) {
       success
-      plan {
+      pei {
         id
-        programmaticContent
-        objectives
-        methodology
+        pedagogicalJustification
+        adaptedContents
+        goalsAndSkills
+        methodologyAndResources
         evaluation
       }
     }
@@ -407,19 +453,20 @@ function ModalPeiAjuste({
       });
 
       if (res?.importPeiFromPdf?.success) {
-        const updatedPlan = res.importPeiFromPdf.plan;
-        if (updatedPlan) {
+        const updatedPei = res.importPeiFromPdf.pei;
+        if (updatedPei) {
           setForm({
-            programmaticContent: updatedPlan.programmaticContent || "",
-            objectives: updatedPlan.objectives || "",
-            methodology: updatedPlan.methodology || "",
-            evaluation: updatedPlan.evaluation || "",
+            pedagogicalJustification: updatedPei.pedagogicalJustification || "",
+            adaptedContents: updatedPei.adaptedContents || "",
+            goalsAndSkills: updatedPei.goalsAndSkills || "",
+            methodologyAndResources: updatedPei.methodologyAndResources || "",
+            evaluation: updatedPei.evaluation || "",
           });
         }
         await onRefetch();
         Swal.fire(
           "PEI importado!",
-          "Os dados do PDF do PEI foram aplicados ao Plano de Acessibilidade.",
+          "Os dados do PDF do PEI foram salvos no PEI do aluno.",
           "success",
         );
       }
@@ -486,14 +533,29 @@ function ModalPeiAjuste({
 
           <div>
             <label className="block text-[11px] font-black uppercase tracking-wider text-slate-500 mb-1.5">
-              Conteúdos / Adaptação (PEI)
+              Justificativa Pedagógica
+            </label>
+            <textarea
+              rows={2}
+              className="w-full rounded-2xl border border-slate-200 bg-slate-50 p-3.5 text-sm text-slate-700 focus:ring-2 focus:ring-indigo-600 outline-none"
+              value={form.pedagogicalJustification || ""}
+              onChange={(e) =>
+                setForm({ ...form, pedagogicalJustification: e.target.value })
+              }
+              placeholder="Justificativa pedagógica do PEI..."
+            />
+          </div>
+
+          <div>
+            <label className="block text-[11px] font-black uppercase tracking-wider text-slate-500 mb-1.5">
+              Conteúdos / Adaptação
             </label>
             <textarea
               rows={3}
               className="w-full rounded-2xl border border-slate-200 bg-slate-50 p-3.5 text-sm text-slate-700 focus:ring-2 focus:ring-indigo-600 outline-none"
-              value={form.programmaticContent || ""}
+              value={form.adaptedContents || ""}
               onChange={(e) =>
-                setForm({ ...form, programmaticContent: e.target.value })
+                setForm({ ...form, adaptedContents: e.target.value })
               }
               placeholder="Conteúdos / adaptações do PEI..."
             />
@@ -501,33 +563,37 @@ function ModalPeiAjuste({
 
           <div>
             <label className="block text-[11px] font-black uppercase tracking-wider text-slate-500 mb-1.5">
-              Objetivos (PEI)
+              Metas / Habilidades e Objetivos
             </label>
             <textarea
               rows={2}
               className="w-full rounded-2xl border border-slate-200 bg-slate-50 p-3.5 text-sm text-slate-700 focus:ring-2 focus:ring-indigo-600 outline-none"
-              value={form.objectives || ""}
-              onChange={(e) => setForm({ ...form, objectives: e.target.value })}
-              placeholder="Objetivos do PEI..."
+              value={form.goalsAndSkills || ""}
+              onChange={(e) =>
+                setForm({ ...form, goalsAndSkills: e.target.value })
+              }
+              placeholder="Metas e habilidades do PEI..."
             />
           </div>
 
           <div>
             <label className="block text-[11px] font-black uppercase tracking-wider text-slate-500 mb-1.5">
-              Metodologia (PEI)
+              Metodologia, Recursos e Adaptações
             </label>
             <textarea
               rows={3}
               className="w-full rounded-2xl border border-slate-200 bg-slate-50 p-3.5 text-sm text-slate-700 focus:ring-2 focus:ring-indigo-600 outline-none"
-              value={form.methodology || ""}
-              onChange={(e) => setForm({ ...form, methodology: e.target.value })}
-              placeholder="Metodologia / procedimentos do PEI..."
+              value={form.methodologyAndResources || ""}
+              onChange={(e) =>
+                setForm({ ...form, methodologyAndResources: e.target.value })
+              }
+              placeholder="Procedimentos metodológicos e recursos adaptados..."
             />
           </div>
 
           <div>
             <label className="block text-[11px] font-black uppercase tracking-wider text-slate-500 mb-1.5">
-              Avaliação (PEI)
+              Avaliação do PEI
             </label>
             <textarea
               rows={2}
@@ -584,6 +650,7 @@ export default function StudentDossie() {
 
   const [updateTEA] = useMutation(UPDATE_TEA);
   const [updateSubjectPlan] = useMutation(UPDATE_SUBJECT_PLAN);
+  const [updateStudentPei] = useMutation(UPDATE_STUDENT_PEI);
 
   const [isEditingGlobal, setIsEditingGlobal] = useState(false);
   const [isEditingPei, setIsEditingPei] = useState(false);
@@ -592,6 +659,7 @@ export default function StudentDossie() {
   const [adaMode, setAdaMode] = useState("ACTIVITY"); // 'PEI' | 'ACTIVITY'
   const [form, setForm] = useState({});
   const [subjectForm, setSubjectForm] = useState({});
+  const [peiForm, setPeiForm] = useState({});
   const [isAttendanceOpen, setIsAttendanceOpen] = useState(false);
 
   useEffect(() => {
@@ -606,6 +674,14 @@ export default function StudentDossie() {
         ...clean
       } = data.subjectAccessibilityPlan;
       setSubjectForm(clean);
+    }
+    if (data?.studentPei) {
+      const {
+        __typename,
+        id: peiId,
+        ...clean
+      } = data.studentPei;
+      setPeiForm(clean);
     }
   }, [data]);
 
@@ -629,9 +705,25 @@ export default function StudentDossie() {
           ...subjectForm,
         },
       });
-      Swal.fire("Sucesso!", "Salvo com sucesso.", "success");
-      setIsEditingPei(false);
+      Swal.fire("Sucesso!", "Plano da disciplina salvo.", "success");
       setIsDisciplinaModalOpen(false);
+      refetch();
+    } catch (e) {
+      Swal.fire("Erro", e.message, "error");
+    }
+  };
+
+  const handleSavePei = async () => {
+    try {
+      await updateStudentPei({
+        variables: {
+          studentId: id,
+          subjectId: currentSubjectId,
+          ...peiForm,
+        },
+      });
+      Swal.fire("Sucesso!", "PEI salvo.", "success");
+      setIsEditingPei(false);
       refetch();
     } catch (e) {
       Swal.fire("Erro", e.message, "error");
@@ -659,16 +751,21 @@ export default function StudentDossie() {
 
   const student = data?.userById;
   const plan = data?.subjectAccessibilityPlan;
+  const pei = data?.studentPei;
 
   const isPlanFilled = Boolean(
     plan?.programmaticContent && plan.programmaticContent.trim().length > 0,
   );
 
   const hasPei = Boolean(
-    plan &&
-      (plan.objectives || plan.methodology || plan.evaluation) &&
-      plan.programmaticContent &&
-      plan.programmaticContent.trim().length > 0,
+    pei &&
+      [
+        pei.pedagogicalJustification,
+        pei.adaptedContents,
+        pei.goalsAndSkills,
+        pei.methodologyAndResources,
+        pei.evaluation,
+      ].some((val) => Boolean(val && val.trim().length > 0)),
   );
 
   const handleOpenAda = (selectedMode = "ACTIVITY") => {
@@ -690,8 +787,8 @@ export default function StudentDossie() {
     if (!hasPei) {
       Swal.fire({
         icon: "info",
-        title: "PEI ainda não importado no Plano de Acessibilidade",
-        text: "Fale com a IA no Chat PEI, baixe o PDF (edite se quiser), abra 'Ajustar' no Plano de Acessibilidade e envie o PDF do PEI ali para preencher o PEI antes de gerar atividades adaptadas.",
+        title: "PEI ainda não cadastrado/importado",
+        text: "Fale com a IA no Chat PEI, baixe o PDF (edite se quiser), abra 'Ajustar' no Plano de Acessibilidade e envie o PDF do PEI ali para salvar o PEI antes de gerar atividades adaptadas.",
         confirmButtonColor: "#00913f",
       });
       return;
@@ -792,11 +889,20 @@ export default function StudentDossie() {
                   <div className="p-8 grid md:grid-cols-2 gap-8">
                     <PlanField
                       label="Conteúdos / Adaptação"
-                      value={plan?.programmaticContent}
+                      value={pei?.adaptedContents}
                     />
-                    <PlanField label="Objetivos (PEI)" value={plan?.objectives} />
-                    <PlanField label="Metodologia (PEI)" value={plan?.methodology} />
-                    <PlanField label="Avaliação (PEI)" value={plan?.evaluation} />
+                    <PlanField
+                      label="Metas / Habilidades"
+                      value={pei?.goalsAndSkills}
+                    />
+                    <PlanField
+                      label="Metodologia e Recursos (PEI)"
+                      value={pei?.methodologyAndResources}
+                    />
+                    <PlanField
+                      label="Avaliação (PEI)"
+                      value={pei?.evaluation}
+                    />
                   </div>
                 </div>
               )}
@@ -933,8 +1039,8 @@ export default function StudentDossie() {
                 onClick={() => handleOpenAda("ACTIVITY")}
                 title={
                   canOpenActivity
-                    ? "Gerar atividades adaptadas com base no PEI importado"
-                    : "Envie o PDF do PEI dentro de Ajustar PEI após gerar/editar para preencher o Plano de Acessibilidade"
+                    ? "Gerar atividades adaptadas com base no PEI salvo"
+                    : "Envie o PDF do PEI dentro de Ajustar PEI após gerar/editar para preencher o PEI"
                 }
                 className={`px-5 py-3.5 rounded-full shadow-2xl flex items-center gap-2.5 transition-all text-xs font-black uppercase tracking-wider ${
                   canOpenActivity
@@ -959,12 +1065,12 @@ export default function StudentDossie() {
       )}
       {isEditingPei && currentSubjectId && (
         <ModalPeiAjuste
-          form={subjectForm}
-          setForm={setSubjectForm}
+          form={peiForm}
+          setForm={setPeiForm}
           studentId={id}
           subjectId={currentSubjectId}
           onClose={() => setIsEditingPei(false)}
-          onSave={handleSaveSubject}
+          onSave={handleSavePei}
           onRefetch={refetch}
         />
       )}
