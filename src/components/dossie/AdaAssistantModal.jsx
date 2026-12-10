@@ -102,16 +102,12 @@ export default function AdaAssistantModal({
   const { user } = useAuth();
   const isTeacher = user?.userType === "teacher";
 
+  const mode = initialMode === "PEI" ? "PEI" : "ACTIVITY";
+  const isPeiChat = mode === "PEI";
+
   const [question, setQuestion] = useState("");
-  const [mode, setMode] = useState(initialMode); // 'ACTIVITY' | 'PEI'
   const bottomRef = useRef(null);
   const activeTeacherId = teacherId === "null" || !teacherId ? null : teacherId;
-
-  useEffect(() => {
-    if (isOpen) {
-      setMode(initialMode === "PEI" ? "PEI" : "ACTIVITY");
-    }
-  }, [isOpen, initialMode]);
 
   const { data, refetch } = useQuery(GET_ADA_DATA, {
     variables: { sid: studentId, subid: subjectId, tid: activeTeacherId },
@@ -128,9 +124,17 @@ export default function AdaAssistantModal({
     plan?.programmaticContent && plan.programmaticContent.trim().length > 0,
   );
 
+  const filteredHistory = (data?.adaHistory || []).filter((item) => {
+    const itemIsPei =
+      item.question?.startsWith("[PEI]") ||
+      (!item.question?.startsWith("[ATIVIDADE]") &&
+        item.response?.includes("| Meta/Habilidade"));
+    return isPeiChat ? itemIsPei : !itemIsPei;
+  });
+
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [data, thinking]);
+  }, [filteredHistory.length, thinking]);
 
   if (!isOpen) return null;
 
@@ -323,54 +327,35 @@ export default function AdaAssistantModal({
   return (
     <div className="fixed inset-0 z-[110] flex items-center justify-end p-4 md:p-10 bg-slate-900/20 backdrop-blur-sm">
       <div className="bg-white w-full max-w-lg h-[88vh] rounded-[2.5rem] shadow-2xl flex flex-col overflow-hidden border border-slate-200">
-        {/* CABEÇALHO */}
-        <div className="p-6 border-b border-slate-100 flex justify-between items-center bg-[#00913f]">
+        {/* CABEÇALHO DEDICADO AO CHAT ESCOLHIDO */}
+        <div
+          className={`p-6 border-b border-slate-100 flex justify-between items-center ${
+            isPeiChat ? "bg-indigo-600" : "bg-[#00913f]"
+          }`}
+        >
           <div className="flex items-center gap-4">
             <div className="w-10 h-10 rounded-xl bg-white/20 flex items-center justify-center text-xl shadow-lg">
-              <span className="animate-pulse text-white">✨</span>
+              <span>{isPeiChat ? "📋" : "📝"}</span>
             </div>
             <div>
-              <h3 className="font-black text-white">Assistente Ada</h3>
-              <p className="text-[9px] text-white/70 font-black uppercase tracking-widest">
-                Inclusão Inteligente & XAI
+              <h3 className="font-black text-white">
+                {isPeiChat ? "Ada • Chat PEI" : "Ada • Chat Atividades"}
+              </h3>
+              <p className="text-[9px] text-white/80 font-black uppercase tracking-widest">
+                {isPeiChat
+                  ? "Planejamento & Metas do PEI"
+                  : "Adaptação de Atividades & Aulas"}
               </p>
             </div>
           </div>
           <button
+            type="button"
             onClick={onClose}
             className="w-10 h-10 rounded-full hover:bg-black/10 text-white flex items-center justify-center font-bold"
           >
             ✕
           </button>
         </div>
-
-        {/* SELETOR DE MODO (ATIVIDADE ADAPTADA vs PEI) */}
-        {isPlanFilled && (
-          <div className="px-6 py-3 bg-slate-50 border-b border-slate-200 flex gap-2">
-            <button
-              type="button"
-              onClick={() => setMode("ACTIVITY")}
-              className={`flex-1 py-2.5 px-3 rounded-xl text-xs font-black transition-all flex items-center justify-center gap-2 ${
-                mode === "ACTIVITY"
-                  ? "bg-[#00913f] text-white shadow-sm"
-                  : "bg-white text-slate-500 border border-slate-200 hover:bg-slate-100"
-              }`}
-            >
-              <span>📝</span> Atividade Adaptada
-            </button>
-            <button
-              type="button"
-              onClick={() => setMode("PEI")}
-              className={`flex-1 py-2.5 px-3 rounded-xl text-xs font-black transition-all flex items-center justify-center gap-2 ${
-                mode === "PEI"
-                  ? "bg-indigo-600 text-white shadow-sm"
-                  : "bg-white text-slate-500 border border-slate-200 hover:bg-slate-100"
-              }`}
-            >
-              <span>📋</span> Gerar PEI Formal
-            </button>
-          </div>
-        )}
 
         {/* ÁREA DE MENSAGENS OU BLOQUEIO */}
         {!isPlanFilled ? (
@@ -442,105 +427,124 @@ export default function AdaAssistantModal({
         ) : (
           <>
             <div className="flex-1 overflow-y-auto p-6 space-y-6 bg-slate-50/30 custom-scrollbar">
-              {data?.adaHistory.map((item) => {
-                const isPeiItem =
-                  item.question.startsWith("[PEI]") ||
-                  item.response.includes("| Meta/Habilidade");
-                const cleanQuestion = item.question.replace(
-                  /^\[(PEI|ATIVIDADE)\]\s*/,
-                  "",
-                );
+              {filteredHistory.length === 0 ? (
+                <div className="h-full flex flex-col items-center justify-center text-center text-slate-400 px-6">
+                  <span className="text-3xl mb-2">
+                    {isPeiChat ? "📋" : "📝"}
+                  </span>
+                  <p className="text-xs font-bold uppercase tracking-wider">
+                    {isPeiChat
+                      ? "Nenhuma mensagem neste chat de PEI ainda."
+                      : "Nenhuma mensagem neste chat de atividades ainda."}
+                  </p>
+                </div>
+              ) : (
+                filteredHistory.map((item) => {
+                  const cleanQuestion = item.question.replace(
+                    /^\[(PEI|ATIVIDADE)\]\s*/,
+                    "",
+                  );
 
-                return (
-                  <div key={item.id} className="space-y-4">
-                    <div className="flex justify-end">
-                      <div className="bg-[#00913f] text-white p-4 rounded-2xl rounded-br-none max-w-[85%] text-sm shadow-md">
-                        <span className="block text-[9px] uppercase font-black tracking-wider opacity-75 mb-1">
-                          {isPeiItem ? "📋 Modo PEI" : "📝 Modo Atividade"}
-                        </span>
-                        {cleanQuestion}
-                      </div>
-                    </div>
-                    <div className="flex justify-start">
-                      <div className="bg-white border border-slate-200 text-slate-700 p-5 rounded-2xl rounded-tl-none shadow-sm w-full max-w-[95%]">
-                        <div className="text-[9px] font-bold uppercase mb-2 text-[#00913f]">
-                          Ada • Inteligência Explicável (XAI)
-                        </div>
+                  return (
+                    <div key={item.id} className="space-y-4">
+                      <div className="flex justify-end">
                         <div
-                          id={`ada-response-${item.id}`}
-                          className="text-sm prose prose-slate max-w-none prose-table:border prose-table:border-slate-200"
+                          className={`${
+                            isPeiChat ? "bg-indigo-600" : "bg-[#00913f]"
+                          } text-white p-4 rounded-2xl rounded-br-none max-w-[85%] text-sm shadow-md`}
                         >
-                          <ReactMarkdown
-                            remarkPlugins={[remarkGfm]}
-                            components={{
-                              h3: ({ node, ...props }) => (
-                                <div
-                                  className="font-black uppercase text-xs bg-slate-100 p-2 my-4 border-l-4 border-[#00913f]"
-                                  {...props}
-                                />
-                              ),
-                              a: ({ node, ...props }) => (
-                                <a
-                                  className="text-[#00913f] font-black underline hover:text-green-800"
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  {...props}
-                                />
-                              ),
-                              table: ({ node, ...props }) => (
-                                <div className="overflow-x-auto my-4">
-                                  <table
-                                    className="w-full border-collapse border border-slate-300"
+                          {cleanQuestion}
+                        </div>
+                      </div>
+                      <div className="flex justify-start">
+                        <div className="bg-white border border-slate-200 text-slate-700 p-5 rounded-2xl rounded-tl-none shadow-sm w-full max-w-[95%]">
+                          <div
+                            className={`text-[9px] font-bold uppercase mb-2 ${
+                              isPeiChat ? "text-indigo-600" : "text-[#00913f]"
+                            }`}
+                          >
+                            Ada • {isPeiChat ? "PEI" : "Atividade Adaptada"}
+                          </div>
+                          <div
+                            id={`ada-response-${item.id}`}
+                            className="text-sm prose prose-slate max-w-none prose-table:border prose-table:border-slate-200"
+                          >
+                            <ReactMarkdown
+                              remarkPlugins={[remarkGfm]}
+                              components={{
+                                h3: ({ node, ...props }) => (
+                                  <div
+                                    className={`font-black uppercase text-xs bg-slate-100 p-2 my-4 border-l-4 ${
+                                      isPeiChat
+                                        ? "border-indigo-600"
+                                        : "border-[#00913f]"
+                                    }`}
                                     {...props}
                                   />
-                                </div>
-                              ),
-                              th: ({ node, ...props }) => (
-                                <th
-                                  className="border border-slate-300 bg-slate-50 p-2 text-[10px]"
-                                  {...props}
-                                />
-                              ),
-                              td: ({ node, ...props }) => (
-                                <td
-                                  className="border border-slate-300 p-2 text-[10px]"
-                                  {...props}
-                                />
-                              ),
-                              strong: ({ node, ...props }) => (
-                                <b
-                                  className="font-black text-slate-900"
-                                  {...props}
-                                />
-                              ),
-                            }}
-                          >
-                            {item.response}
-                          </ReactMarkdown>
-                        </div>
+                                ),
+                                a: ({ node, ...props }) => (
+                                  <a
+                                    className="text-[#00913f] font-black underline hover:text-green-800"
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    {...props}
+                                  />
+                                ),
+                                table: ({ node, ...props }) => (
+                                  <div className="overflow-x-auto my-4">
+                                    <table
+                                      className="w-full border-collapse border border-slate-300"
+                                      {...props}
+                                    />
+                                  </div>
+                                ),
+                                th: ({ node, ...props }) => (
+                                  <th
+                                    className="border border-slate-300 bg-slate-50 p-2 text-[10px]"
+                                    {...props}
+                                  />
+                                ),
+                                td: ({ node, ...props }) => (
+                                  <td
+                                    className="border border-slate-300 p-2 text-[10px]"
+                                    {...props}
+                                  />
+                                ),
+                                strong: ({ node, ...props }) => (
+                                  <b
+                                    className="font-black text-slate-900"
+                                    {...props}
+                                  />
+                                ),
+                              }}
+                            >
+                              {item.response}
+                            </ReactMarkdown>
+                          </div>
 
-                        {/* BOTÃO DE EXPORTAÇÃO DINÂMICO CONFORME O MODO */}
-                        <button
-                          onClick={() => {
-                            const htmlContent = document.getElementById(
-                              `ada-response-${item.id}`,
-                            ).innerHTML;
-                            isPeiItem
-                              ? handlePrintPEI(htmlContent)
-                              : handlePrintLessonPlan(htmlContent);
-                          }}
-                          className="mt-4 flex items-center gap-2 text-[10px] font-black text-slate-500 hover:text-[#00913f] uppercase transition-colors pt-4 border-t border-slate-100 w-full"
-                        >
-                          <span>🖨️</span>{" "}
-                          {isPeiItem
-                            ? "Baixar Documento PEI (PDF)"
-                            : "Baixar Plano de Aula Adaptado (PDF)"}
-                        </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const htmlContent = document.getElementById(
+                                `ada-response-${item.id}`,
+                              ).innerHTML;
+                              isPeiChat
+                                ? handlePrintPEI(htmlContent)
+                                : handlePrintLessonPlan(htmlContent);
+                            }}
+                            className="mt-4 flex items-center gap-2 text-[10px] font-black text-slate-500 hover:text-[#00913f] uppercase transition-colors pt-4 border-t border-slate-100 w-full"
+                          >
+                            <span>🖨️</span>{" "}
+                            {isPeiChat
+                              ? "Baixar Documento PEI (PDF)"
+                              : "Baixar Plano de Aula Adaptado (PDF)"}
+                          </button>
+                        </div>
                       </div>
                     </div>
-                  </div>
-                );
-              })}
+                  );
+                })
+              )}
               <div ref={bottomRef} />
             </div>
 
@@ -548,9 +552,11 @@ export default function AdaAssistantModal({
             <div className="p-5 bg-white border-t border-slate-100">
               <div className="relative">
                 <textarea
-                  className="w-full pl-6 pr-14 py-4 bg-slate-50 rounded-3xl border-none focus:ring-2 focus:ring-[#00913f] outline-none text-sm text-slate-700 resize-none shadow-inner"
+                  className={`w-full pl-6 pr-14 py-4 bg-slate-50 rounded-3xl border-none focus:ring-2 ${
+                    isPeiChat ? "focus:ring-indigo-600" : "focus:ring-[#00913f]"
+                  } outline-none text-sm text-slate-700 resize-none shadow-inner`}
                   placeholder={
-                    mode === "PEI"
+                    isPeiChat
                       ? "Ex: Gere a tabela completa de metas do PEI para o bimestre..."
                       : "Ex: Sugira uma atividade prática sobre frações usando o hiperfoco..."
                   }
@@ -565,9 +571,14 @@ export default function AdaAssistantModal({
                   }}
                 />
                 <button
+                  type="button"
                   onClick={handleAsk}
                   disabled={thinking || !question.trim()}
-                  className="absolute right-2 top-1/2 -translate-y-1/2 bg-[#00913f] text-white w-10 h-10 rounded-2xl flex items-center justify-center hover:bg-green-700 transition-all disabled:bg-slate-200 shadow-lg"
+                  className={`absolute right-2 top-1/2 -translate-y-1/2 ${
+                    isPeiChat
+                      ? "bg-indigo-600 hover:bg-indigo-700"
+                      : "bg-[#00913f] hover:bg-green-700"
+                  } text-white w-10 h-10 rounded-2xl flex items-center justify-center transition-all disabled:bg-slate-200 shadow-lg`}
                 >
                   {thinking ? (
                     <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin"></div>
