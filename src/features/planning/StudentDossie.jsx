@@ -1031,7 +1031,7 @@ export default function StudentDossie() {
                 }`}
               >
                 <span>{isPlanFilled ? "📋" : "🔒"}</span>
-                <span>Chat PEI</span>
+                <span>Gerar PEI</span>
               </button>
 
               <button
@@ -1049,7 +1049,7 @@ export default function StudentDossie() {
                 }`}
               >
                 <span>{canOpenActivity ? "📝" : "🔒"}</span>
-                <span>Chat Atividades</span>
+                <span>Gerar Atividades</span>
               </button>
             </div>
           );

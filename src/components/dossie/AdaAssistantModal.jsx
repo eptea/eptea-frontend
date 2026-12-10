@@ -253,7 +253,7 @@ export default function AdaAssistantModal({
           </div>
 
           <div class="footer">
-            <span>Documento gerado com suporte pedagógico Ada (XAI)</span>
+            <span>Documento gerado com suporte pedagógico Ada</span>
             <span>Assinatura Docente: _______________________________________</span>
           </div>
         </body>
