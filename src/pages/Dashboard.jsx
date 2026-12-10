@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useQuery, useMutation, gql } from "@apollo/client";
 import NavBar from "../layouts/Navbar";
@@ -130,14 +130,23 @@ export default function Dashboard() {
 
   const { data: statsData, refetch: refetchStats } = useQuery(GET_DASHBOARD_STATS, {
     fetchPolicy: "network-only",
+    nextFetchPolicy: "cache-and-network",
   });
 
   const { data: notificationsData, refetch: refetchNotifications } = useQuery(GET_NOTIFICATIONS, {
     pollInterval: 60000,
     fetchPolicy: "network-only",
+    nextFetchPolicy: "cache-and-network",
   });
 
   const [markAsRead] = useMutation(MARK_NOTIFICATION_AS_READ);
+
+  useEffect(() => {
+    if (!userLoading && user?.id) {
+      refetchStats();
+      refetchNotifications();
+    }
+  }, [userLoading, user?.id, refetchStats, refetchNotifications]);
 
   const userType = user?.userType;
   const isTeacher = userType === "teacher";
@@ -284,7 +293,7 @@ export default function Dashboard() {
     ? filteredNotifications
     : filteredNotifications.slice(0, 4);
 
-  if (userLoading) {
+  if (userLoading || !user) {
     return (
       <div className="h-screen flex items-center justify-center bg-slate-50 font-black text-slate-300 animate-pulse uppercase tracking-widest">
         Sincronizando Dashboard...
