@@ -236,6 +236,8 @@ export default function Dashboard() {
       totalClasses: 0,
       totalCourses: 0,
       studentsPerCourse: [],
+      teacherBreakdown: [],
+      classBreakdown: [],
     };
 
     if (!statsData?.dashboardStats) return defaultStats;
@@ -251,6 +253,12 @@ export default function Dashboard() {
         ...parsed,
         studentsPerCourse: Array.isArray(parsed?.studentsPerCourse)
           ? parsed.studentsPerCourse
+          : [],
+        teacherBreakdown: Array.isArray(parsed?.teacherBreakdown)
+          ? parsed.teacherBreakdown
+          : [],
+        classBreakdown: Array.isArray(parsed?.classBreakdown)
+          ? parsed.classBreakdown
           : [],
       };
     } catch (e) {
@@ -536,7 +544,7 @@ export default function Dashboard() {
             )}
           </section>
 
-          {/* GRÁFICO DE INFORMAÇÕES GERAIS POR PERFIL */}
+          {/* GRÁFICO DE INFORMAÇÕES GERAIS COM FILTROS POR PERFIL */}
           <DashboardOverviewChart stats={stats} isTeacher={isTeacher} />
         </main>
       </div>
@@ -544,162 +552,383 @@ export default function Dashboard() {
   );
 }
 
-/* ================= GRÁFICO GERAL POR PERFIL ================= */
+/* ================= GRÁFICO GERAL COM FILTROS POR PERFIL ================= */
 
 function DashboardOverviewChart({ stats, isTeacher }) {
-  if (isTeacher) {
-    const totalStudents = Number(stats.totalStudents || 0);
-    const unmonitored = Math.min(Number(stats.unmonitoredStudentsCount || 0), totalStudents);
-    const monitored = Math.max(totalStudents - unmonitored, 0);
+  const [teacherClassFilter, setTeacherClassFilter] = useState("ALL");
+  const [teacherSubjectFilter, setTeacherSubjectFilter] = useState("ALL");
+  const [teacherMetric, setTeacherMetric] = useState("unmonitoredStudents");
 
-    const items = [
-      {
-        label: "Alunos com acompanhamento recente",
-        value: monitored,
-        max: Math.max(totalStudents, 1),
-        barClass: "bg-emerald-500",
-        badgeClass: "bg-emerald-50 text-emerald-700",
-      },
-      {
-        label: "Alunos sem acompanhamento (>15d / plano)",
-        value: unmonitored,
-        max: Math.max(totalStudents, 1),
+  const [aeeGroupBy, setAeeGroupBy] = useState("course");
+  const [aeeCourseFilter, setAeeCourseFilter] = useState("ALL");
+  const [aeeMetric, setAeeMetric] = useState("totalStudents");
+
+  if (isTeacher) {
+    const breakdown = stats.teacherBreakdown || [];
+
+    const classOptions = useMemo(() => {
+      const map = new Map();
+      breakdown.forEach((item) => {
+        if (item.classId != null && !map.has(String(item.classId))) {
+          map.set(String(item.classId), item.className || `Turma ${item.classId}`);
+        }
+      });
+      return Array.from(map.entries()).map(([id, name]) => ({ id, name }));
+    }, [breakdown]);
+
+    const subjectOptions = useMemo(() => {
+      const map = new Map();
+      breakdown.forEach((item) => {
+        if (
+          teacherClassFilter !== "ALL" &&
+          String(item.classId) !== String(teacherClassFilter)
+        ) {
+          return;
+        }
+        if (item.subjectId != null && !map.has(String(item.subjectId))) {
+          map.set(
+            String(item.subjectId),
+            item.subjectName || `Disciplina ${item.subjectId}`
+          );
+        }
+      });
+      return Array.from(map.entries()).map(([id, name]) => ({ id, name }));
+    }, [breakdown, teacherClassFilter]);
+
+    const filteredItems = useMemo(() => {
+      return breakdown.filter((item) => {
+        if (
+          teacherClassFilter !== "ALL" &&
+          String(item.classId) !== String(teacherClassFilter)
+        ) {
+          return false;
+        }
+        if (
+          teacherSubjectFilter !== "ALL" &&
+          String(item.subjectId) !== String(teacherSubjectFilter)
+        ) {
+          return false;
+        }
+        return true;
+      });
+    }, [breakdown, teacherClassFilter, teacherSubjectFilter]);
+
+    const metricMeta = {
+      unmonitoredStudents: {
+        label: "Sem acompanhamento",
         barClass: "bg-amber-500",
         badgeClass: "bg-amber-50 text-amber-700",
       },
-      {
-        label: "Planos pendentes nas suas disciplinas",
-        value: Number(stats.pendingPeis || 0),
-        max: Math.max(Number(stats.pendingPeis || 0), totalStudents, 1),
+      pendingPeis: {
+        label: "Planos pendentes",
         barClass: "bg-rose-500",
         badgeClass: "bg-rose-50 text-rose-700",
       },
-      {
-        label: "Turmas / Disciplinas / Cursos vinculados",
-        value:
-          Number(stats.totalClasses || 0) +
-          Number(stats.totalSubjects || 0) +
-          Number(stats.totalCourses || 0),
-        max: Math.max(
-          Number(stats.totalClasses || 0) +
-            Number(stats.totalSubjects || 0) +
-            Number(stats.totalCourses || 0),
-          1
-        ),
+      totalStudents: {
+        label: "Alunos na turma",
         barClass: "bg-indigo-600",
         badgeClass: "bg-indigo-50 text-indigo-700",
-        subtitle: `${stats.totalClasses || 0} turmas • ${stats.totalSubjects || 0} disciplinas • ${stats.totalCourses || 0} cursos`,
       },
-    ];
+    };
+
+    const currentMetric = metricMeta[teacherMetric] || metricMeta.unmonitoredStudents;
+    const maxVal = Math.max(
+      ...filteredItems.map((i) => Number(i[teacherMetric] || 0)),
+      1
+    );
 
     return (
       <section className="bg-white p-6 md:p-8 rounded-[2.5rem] shadow-sm border border-slate-100">
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-6">
+        <div className="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-4 mb-6">
           <div>
             <h2 className="text-xl font-black text-slate-800 italic">
-              Panorama das Suas Turmas
+              Panorama das Suas Disciplinas e Turmas
             </h2>
             <p className="text-xs text-slate-400 font-bold">
-              Resumo visual do acompanhamento e da sua carga vinculada ({totalStudents} alunos ativos)
+              Filtre por turma, disciplina ou indicador para acompanhar suas pendências
             </p>
           </div>
-          <span className="text-[11px] font-black uppercase tracking-wider px-3 py-1 rounded-full bg-indigo-50 text-indigo-600 self-start sm:self-auto">
-            Perfil Docente
-          </span>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <select
+              value={teacherClassFilter}
+              onChange={(e) => {
+                setTeacherClassFilter(e.target.value);
+                setTeacherSubjectFilter("ALL");
+              }}
+              className="px-3 py-2 rounded-xl text-xs font-bold bg-slate-50 border border-slate-200 text-slate-700 focus:outline-none focus:border-indigo-500"
+            >
+              <option value="ALL">Todas as turmas</option>
+              {classOptions.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
+            </select>
+
+            <select
+              value={teacherSubjectFilter}
+              onChange={(e) => setTeacherSubjectFilter(e.target.value)}
+              className="px-3 py-2 rounded-xl text-xs font-bold bg-slate-50 border border-slate-200 text-slate-700 focus:outline-none focus:border-indigo-500"
+            >
+              <option value="ALL">Todas as disciplinas</option>
+              {subjectOptions.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.name}
+                </option>
+              ))}
+            </select>
+
+            <div className="flex rounded-xl bg-slate-100 p-1">
+              {[
+                { id: "unmonitoredStudents", label: "Sem acomp." },
+                { id: "pendingPeis", label: "Planos pend." },
+                { id: "totalStudents", label: "Alunos" },
+              ].map((m) => (
+                <button
+                  key={m.id}
+                  type="button"
+                  onClick={() => setTeacherMetric(m.id)}
+                  className={`px-2.5 py-1 rounded-lg text-[11px] font-black transition-all ${
+                    teacherMetric === m.id
+                      ? "bg-white text-indigo-600 shadow-xs"
+                      : "text-slate-500 hover:text-slate-700"
+                  }`}
+                >
+                  {m.label}
+                </button>
+              ))}
+            </div>
+          </div>
         </div>
 
-        <div className="space-y-4">
-          {items.map((item) => {
-            const pct = Math.min(Math.round((item.value / item.max) * 100), 100);
-            return (
-              <div key={item.label} className="space-y-1.5">
-                <div className="flex items-center justify-between gap-3">
-                  <div>
-                    <span className="text-xs sm:text-sm font-bold text-slate-700">
-                      {item.label}
+        {filteredItems.length === 0 ? (
+          <div className="py-10 text-center bg-slate-50/70 rounded-2xl border border-dashed border-slate-200">
+            <p className="text-slate-400 font-bold italic text-sm">
+              Nenhuma turma ou disciplina encontrada para os filtros selecionados.
+            </p>
+          </div>
+        ) : (
+          <div className="space-y-4">
+            {filteredItems.map((item) => {
+              const val = Number(item[teacherMetric] || 0);
+              const pct = Math.min(Math.round((val / maxVal) * 100), 100);
+
+              return (
+                <div key={item.assignmentKey} className="space-y-1.5">
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <span className="text-xs sm:text-sm font-bold text-slate-700 truncate block">
+                        {item.label}
+                      </span>
+                      <span className="text-[11px] font-bold text-slate-400">
+                        {item.totalStudents} alunos • {item.pendingPeis} planos pendentes •{" "}
+                        {item.unmonitoredStudents} sem acompanhamento
+                      </span>
+                    </div>
+                    <span
+                      className={`text-xs font-black px-2.5 py-0.5 rounded-full shrink-0 ${currentMetric.badgeClass}`}
+                    >
+                      {val} {currentMetric.label.toLowerCase()}
                     </span>
-                    {item.subtitle && (
-                      <p className="text-[11px] font-bold text-slate-400">
-                        {item.subtitle}
-                      </p>
-                    )}
                   </div>
-                  <span
-                    className={`text-xs font-black px-2.5 py-0.5 rounded-full shrink-0 ${item.badgeClass}`}
-                  >
-                    {item.value}
-                  </span>
+                  <div className="w-full h-3 rounded-full bg-slate-100 overflow-hidden">
+                    <div
+                      className={`h-full rounded-full transition-all duration-500 ${currentMetric.barClass}`}
+                      style={{ width: `${pct}%` }}
+                    />
+                  </div>
                 </div>
-                <div className="w-full h-3 rounded-full bg-slate-100 overflow-hidden">
-                  <div
-                    className={`h-full rounded-full transition-all duration-500 ${item.barClass}`}
-                    style={{ width: `${pct}%` }}
-                  />
-                </div>
-              </div>
-            );
-          })}
-        </div>
+              );
+            })}
+          </div>
+        )}
       </section>
     );
   }
 
-  // Perfil AEE / Gestão: Alunos por Curso
-  const courseData = stats.studentsPerCourse || [];
-  const maxCourseValue = Math.max(
-    ...courseData.map((c) => Number(c.value || 0)),
+  // Perfil AEE / Gestão com filtros por agrupamento (Curso / Turma), curso e métrica
+  const courseList = stats.studentsPerCourse || [];
+  const classList = stats.classBreakdown || [];
+
+  const aeeMetricConfig = {
+    totalStudents: {
+      label: "alunos",
+      barClass: "bg-indigo-600",
+      badgeClass: "bg-indigo-50 text-indigo-700",
+    },
+    pendingPeis: {
+      label: "planos pendentes",
+      barClass: "bg-rose-500",
+      badgeClass: "bg-rose-50 text-rose-700",
+    },
+    unmonitoredStudents: {
+      label: "sem acompanhamento",
+      barClass: "bg-amber-500",
+      badgeClass: "bg-amber-50 text-amber-700",
+    },
+    withoutSubjects: {
+      label: "sem disciplinas",
+      barClass: "bg-purple-600",
+      badgeClass: "bg-purple-50 text-purple-700",
+    },
+  };
+
+  const activeMetric = aeeMetricConfig[aeeMetric] || aeeMetricConfig.totalStudents;
+
+  const chartRows = useMemo(() => {
+    if (aeeGroupBy === "course") {
+      return courseList
+        .filter((c) => {
+          if (aeeCourseFilter === "ALL") return true;
+          return String(c.id) === String(aeeCourseFilter);
+        })
+        .map((c, idx) => {
+          const matchingClasses = classList.filter(
+            (cl) => String(cl.courseId) === String(c.id)
+          );
+          const pendingSum = matchingClasses.reduce(
+            (acc, cl) => acc + Number(cl.pendingPeis || 0),
+            0
+          );
+          const unmonitoredSum = matchingClasses.reduce(
+            (acc, cl) => acc + Number(cl.unmonitoredStudents || 0),
+            0
+          );
+          const withoutSubSum = matchingClasses.reduce(
+            (acc, cl) => acc + Number(cl.withoutSubjects || 0),
+            0
+          );
+
+          const valuesByMetric = {
+            totalStudents: Number(c.value || 0),
+            pendingPeis: pendingSum,
+            unmonitoredStudents: unmonitoredSum,
+            withoutSubjects: withoutSubSum,
+          };
+
+          return {
+            key: `course-${c.id ?? idx}`,
+            label: c.label || "Sem curso",
+            subtitle: `${matchingClasses.length} ${matchingClasses.length === 1 ? "turma" : "turmas"} • ${Number(c.value || 0)} alunos`,
+            value: valuesByMetric[aeeMetric] ?? Number(c.value || 0),
+          };
+        });
+    }
+
+    return classList
+      .filter((cl) => {
+        if (aeeCourseFilter === "ALL") return true;
+        return String(cl.courseId) === String(aeeCourseFilter);
+      })
+      .map((cl) => ({
+        key: `class-${cl.classId}`,
+        label: `${cl.className} • ${cl.courseName}`,
+        subtitle: `${cl.totalStudents} alunos • ${cl.pendingPeis} planos pendentes • ${cl.unmonitoredStudents} sem acomp.`,
+        value: Number(cl[aeeMetric] || 0),
+      }));
+  }, [aeeGroupBy, aeeCourseFilter, aeeMetric, courseList, classList]);
+
+  const maxRowValue = Math.max(
+    ...chartRows.map((r) => Number(r.value || 0)),
     1
   );
 
   return (
     <section className="bg-white p-6 md:p-8 rounded-[2.5rem] shadow-sm border border-slate-100">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-6">
+      <div className="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-4 mb-6">
         <div>
           <h2 className="text-xl font-black text-slate-800 italic">
-            Alunos Ativos por Curso
+            Panorama Institucional de Inclusão
           </h2>
           <p className="text-xs text-slate-400 font-bold">
-            Distribuição institucional ({stats.totalStudents || 0} alunos • {stats.totalTeachers || 0} professores)
+            {stats.totalStudents || 0} alunos ativos • {stats.totalTeachers || 0} professores • Filtre por curso, turma ou indicador
           </p>
         </div>
-        <span className="text-[11px] font-black uppercase tracking-wider px-3 py-1 rounded-full bg-indigo-50 text-indigo-600 self-start sm:self-auto">
-          Visão Institucional
-        </span>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="flex rounded-xl bg-slate-100 p-1">
+            {[
+              { id: "course", label: "Por Curso" },
+              { id: "class", label: "Por Turma" },
+            ].map((g) => (
+              <button
+                key={g.id}
+                type="button"
+                onClick={() => setAeeGroupBy(g.id)}
+                className={`px-2.5 py-1 rounded-lg text-[11px] font-black transition-all ${
+                  aeeGroupBy === g.id
+                    ? "bg-white text-indigo-600 shadow-xs"
+                    : "text-slate-500 hover:text-slate-700"
+                }`}
+              >
+                {g.label}
+              </button>
+            ))}
+          </div>
+
+          <select
+            value={aeeCourseFilter}
+            onChange={(e) => setAeeCourseFilter(e.target.value)}
+            className="px-3 py-2 rounded-xl text-xs font-bold bg-slate-50 border border-slate-200 text-slate-700 focus:outline-none focus:border-indigo-500"
+          >
+            <option value="ALL">Todos os cursos</option>
+            {courseList.map((c, idx) => (
+              <option key={c.id ?? idx} value={c.id ?? ""}>
+                {c.label || "Sem curso"}
+              </option>
+            ))}
+          </select>
+
+          <select
+            value={aeeMetric}
+            onChange={(e) => setAeeMetric(e.target.value)}
+            className="px-3 py-2 rounded-xl text-xs font-bold bg-slate-50 border border-slate-200 text-slate-700 focus:outline-none focus:border-indigo-500"
+          >
+            <option value="totalStudents">Total de alunos</option>
+            <option value="unmonitoredStudents">Sem acompanhamento</option>
+            <option value="pendingPeis">Planos pendentes</option>
+            {aeeGroupBy === "class" && (
+              <option value="withoutSubjects">Turmas sem disciplinas</option>
+            )}
+          </select>
+        </div>
       </div>
 
-      {courseData.length === 0 ? (
+      {chartRows.length === 0 ? (
         <div className="py-10 text-center bg-slate-50/70 rounded-2xl border border-dashed border-slate-200">
           <p className="text-slate-400 font-bold italic text-sm">
-            Nenhum dado de alunos por curso disponível no momento.
+            Nenhum dado encontrado para os filtros selecionados.
           </p>
         </div>
       ) : (
         <div className="space-y-4">
-          {courseData.map((course, idx) => {
-            const val = Number(course.value || 0);
-            const pct = Math.min(Math.round((val / maxCourseValue) * 100), 100);
-            const palette = [
-              "bg-indigo-600",
-              "bg-sky-500",
-              "bg-emerald-500",
-              "bg-amber-500",
-              "bg-purple-500",
-            ];
-            const barColor = palette[idx % palette.length];
+          {chartRows.map((row) => {
+            const val = Number(row.value || 0);
+            const pct = Math.min(Math.round((val / maxRowValue) * 100), 100);
 
             return (
-              <div key={`${course.label}-${idx}`} className="space-y-1.5">
+              <div key={row.key} className="space-y-1.5">
                 <div className="flex items-center justify-between gap-3">
-                  <span className="text-xs sm:text-sm font-bold text-slate-700 truncate">
-                    {course.label || "Sem curso"}
-                  </span>
-                  <span className="text-xs font-black px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700 shrink-0">
-                    {val} {val === 1 ? "aluno" : "alunos"}
+                  <div className="min-w-0">
+                    <span className="text-xs sm:text-sm font-bold text-slate-700 truncate block">
+                      {row.label}
+                    </span>
+                    {row.subtitle && (
+                      <span className="text-[11px] font-bold text-slate-400">
+                        {row.subtitle}
+                      </span>
+                    )}
+                  </div>
+                  <span
+                    className={`text-xs font-black px-2.5 py-0.5 rounded-full shrink-0 ${activeMetric.badgeClass}`}
+                  >
+                    {val} {activeMetric.label}
                   </span>
                 </div>
                 <div className="w-full h-3 rounded-full bg-slate-100 overflow-hidden">
                   <div
-                    className={`h-full rounded-full transition-all duration-500 ${barColor}`}
+                    className={`h-full rounded-full transition-all duration-500 ${activeMetric.barClass}`}
                     style={{ width: `${pct}%` }}
                   />
                 </div>
