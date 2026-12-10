@@ -187,6 +187,12 @@ export default function TeacherPendingStudents() {
       });
   }, [data, subjectsByClassId, sortOrder]);
 
+  const handleOpenSubjectDossie = (studentNumericId, sub) => {
+    navigate(`/classes/${sub.classId}/subject/${sub.id}`, {
+      state: { studentId: studentNumericId },
+    });
+  };
+
   if (loading || authLoading) {
     return (
       <div className="h-screen flex items-center justify-center bg-slate-50 font-black text-slate-300 animate-pulse text-xl">
@@ -352,7 +358,7 @@ export default function TeacherPendingStudents() {
                       </div>
                     </div>
 
-                    <div className="mb-4 relative z-10">
+                    <div className="mb-5 relative z-10">
                       <span
                         className={`inline-block px-3 py-1 rounded-full text-[10px] font-black tracking-wider uppercase border ${badge.bg}`}
                       >
@@ -360,32 +366,29 @@ export default function TeacherPendingStudents() {
                       </span>
                     </div>
 
-                    {s.subjects.length > 0 && (
-                      <div className="mb-6 flex flex-wrap gap-1.5 relative z-10">
-                        {s.subjects.map((sub, idx) => (
-                          <button
-                            key={`${sub.classId}-${sub.id}-${idx}`}
-                            type="button"
-                            onClick={() =>
-                              navigate(`/classes/${sub.classId}/subject/${sub.id}`)
-                            }
-                            className="px-2.5 py-1 rounded-xl bg-slate-50 hover:bg-indigo-50 text-slate-600 hover:text-indigo-700 border border-slate-200/70 text-[10px] font-black uppercase transition-colors cursor-pointer"
-                          >
-                            {sub.name} →
-                          </button>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-
-                  <div className="flex flex-col gap-3 relative z-10">
-                    <button
-                      type="button"
-                      onClick={() => navigate(`/students/${s.numericId}/dossie`)}
-                      className="w-full py-4 bg-slate-900 text-white rounded-2xl font-black text-xs uppercase hover:bg-indigo-600 transition-all shadow-lg cursor-pointer"
-                    >
-                      Abrir anamnese
-                    </button>
+                    <div className="relative z-10">
+                      <p className="text-[10px] font-black uppercase tracking-wider text-rose-700 mb-2">
+                        Disciplinas com plano sem preenchimento:
+                      </p>
+                      {s.subjects.length > 0 ? (
+                        <div className="flex flex-wrap gap-1.5">
+                          {s.subjects.map((sub, idx) => (
+                            <button
+                              key={`${sub.classId}-${sub.id}-${idx}`}
+                              type="button"
+                              onClick={() => handleOpenSubjectDossie(s.numericId, sub)}
+                              className="px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-indigo-600 text-rose-900 hover:text-white border border-rose-200/80 hover:border-indigo-600 text-[10px] font-black uppercase transition-colors cursor-pointer"
+                            >
+                              {sub.name} →
+                            </button>
+                          ))}
+                        </div>
+                      ) : (
+                        <p className="text-[11px] font-bold text-slate-400 italic">
+                          Nenhuma disciplina pendente listada.
+                        </p>
+                      )}
+                    </div>
                   </div>
 
                   <div className="absolute -right-4 -bottom-4 text-8xl opacity-[0.03] font-black italic -rotate-12 select-none group-hover:scale-110 transition-transform">

@@ -23,6 +23,19 @@ const GET_UNMONITORED_DATA = gql`
         id
         name
       }
+      teachingassignmentSet {
+        id
+        subject {
+          id
+          name
+        }
+        teacher {
+          id
+          firstName
+          lastName
+          username
+        }
+      }
     }
     usersByInstitution @include(if: $includeTeachers) {
       id
@@ -83,6 +96,20 @@ const getAdaptationBadge = (level) => {
   }
 };
 
+function extractNumericId(relayOrRawId) {
+  if (!relayOrRawId) return null;
+  const str = String(relayOrRawId);
+  if (/^\d+$/.test(str)) return str;
+  try {
+    const decoded = atob(str);
+    const parts = decoded.split(":");
+    const lastPart = parts[parts.length - 1];
+    return /^\d+$/.test(lastPart) ? lastPart : str;
+  } catch {
+    return str;
+  }
+}
+
 export default function UnmonitoredStudents() {
   const navigate = useNavigate();
   const { user, loading: authLoading } = useAuth();
@@ -121,14 +148,50 @@ export default function UnmonitoredStudents() {
     return classes.filter((c) => c.course?.id === filterCourseId);
   }, [data, filterCourseId]);
 
+  const subjectsByClassId = useMemo(() => {
+    const map = new Map();
+    for (const cls of data?.myClasses || []) {
+      const cId = extractNumericId(cls.id);
+      const list = [];
+      for (const a of cls.teachingassignmentSet || []) {
+        if (!a?.subject) continue;
+        if (isAeeOrManagement && filterTeacherId && a.teacher?.id !== filterTeacherId) {
+          continue;
+        }
+        list.push({
+          id: extractNumericId(a.subject.id),
+          name: a.subject.name,
+          classId: cId,
+        });
+      }
+      map.set(cId, list);
+    }
+    return map;
+  }, [data, isAeeOrManagement, filterTeacherId]);
+
   const filteredAndSortedStudents = useMemo(() => {
     const list = (data?.unmonitoredStudents || []).filter((u) => u.isActive !== false);
-    return [...list].sort((a, b) => {
-      const nameA = (a.firstName || a.username).toLowerCase();
-      const nameB = (b.firstName || b.username).toLowerCase();
-      return sortOrder === "asc" ? nameA.localeCompare(nameB) : nameB.localeCompare(nameA);
+    return [...list]
+      .map((s) => {
+        const classId = extractNumericId(s.classGroup?.id);
+        return {
+          ...s,
+          numericId: extractNumericId(s.id),
+          subjects: subjectsByClassId.get(classId) || [],
+        };
+      })
+      .sort((a, b) => {
+        const nameA = (a.firstName || a.username).toLowerCase();
+        const nameB = (b.firstName || b.username).toLowerCase();
+        return sortOrder === "asc" ? nameA.localeCompare(nameB) : nameB.localeCompare(nameA);
+      });
+  }, [data, subjectsByClassId, sortOrder]);
+
+  const handleOpenSubjectDossie = (studentNumericId, sub) => {
+    navigate(`/classes/${sub.classId}/subject/${sub.id}`, {
+      state: { studentId: studentNumericId },
     });
-  }, [data, sortOrder]);
+  };
 
   if (loading || authLoading) {
     return (
@@ -294,23 +357,37 @@ export default function UnmonitoredStudents() {
                       </div>
                     </div>
 
-                    <div className="mb-6 relative z-10">
+                    <div className="mb-5 relative z-10">
                       <span
                         className={`inline-block px-3 py-1 rounded-full text-[10px] font-black tracking-wider uppercase border ${badge.bg}`}
                       >
                         ⚡ Adaptação: {badge.label}
                       </span>
                     </div>
-                  </div>
 
-                  <div className="flex flex-col gap-3 relative z-10">
-                    <button
-                      type="button"
-                      onClick={() => navigate(`/students/${s.id}/dossie`)}
-                      className="w-full py-4 bg-slate-900 text-white rounded-2xl font-black text-xs uppercase hover:bg-indigo-600 transition-all shadow-lg cursor-pointer"
-                    >
-                      Abrir anamnese
-                    </button>
+                    <div className="relative z-10">
+                      <p className="text-[10px] font-black uppercase tracking-wider text-amber-700 mb-2">
+                        Disciplinas sem acompanhamento (15d):
+                      </p>
+                      {s.subjects.length > 0 ? (
+                        <div className="flex flex-wrap gap-1.5">
+                          {s.subjects.map((sub, idx) => (
+                            <button
+                              key={`${sub.classId}-${sub.id}-${idx}`}
+                              type="button"
+                              onClick={() => handleOpenSubjectDossie(s.numericId, sub)}
+                              className="px-3 py-1.5 rounded-xl bg-amber-50 hover:bg-indigo-600 text-amber-900 hover:text-white border border-amber-200/80 hover:border-indigo-600 text-[10px] font-black uppercase transition-colors cursor-pointer"
+                            >
+                              {sub.name} →
+                            </button>
+                          ))}
+                        </div>
+                      ) : (
+                        <p className="text-[11px] font-bold text-slate-400 italic">
+                          Nenhuma disciplina vinculada à turma.
+                        </p>
+                      )}
+                    </div>
                   </div>
 
                   <div className="absolute -right-4 -bottom-4 text-8xl opacity-[0.03] font-black italic -rotate-12 select-none group-hover:scale-110 transition-transform">
