@@ -23,19 +23,6 @@ const GET_UNMONITORED_DATA = gql`
         id
         name
       }
-      teachingassignmentSet {
-        id
-        subject {
-          id
-          name
-        }
-        teacher {
-          id
-          firstName
-          lastName
-          username
-        }
-      }
     }
     usersByInstitution @include(if: $includeTeachers) {
       id
@@ -45,27 +32,33 @@ const GET_UNMONITORED_DATA = gql`
       userType
       isActive
     }
-    unmonitoredStudents(
+    unmonitoredStudentItems(
       courseId: $courseId
       classGroupId: $classGroupId
       teacherId: $teacherId
     ) {
-      id
-      firstName
-      lastName
-      username
-      profileImage
-      isActive
-      classGroup {
+      student {
         id
-        name
-        course {
+        firstName
+        lastName
+        username
+        profileImage
+        isActive
+        classGroup {
           id
           name
+          course {
+            id
+            name
+          }
+        }
+        teaProfile {
+          adaptationLevel
         }
       }
-      teaProfile {
-        adaptationLevel
+      subjects {
+        id
+        name
       }
     }
   }
@@ -148,36 +141,24 @@ export default function UnmonitoredStudents() {
     return classes.filter((c) => c.course?.id === filterCourseId);
   }, [data, filterCourseId]);
 
-  const subjectsByClassId = useMemo(() => {
-    const map = new Map();
-    for (const cls of data?.myClasses || []) {
-      const cId = extractNumericId(cls.id);
-      const list = [];
-      for (const a of cls.teachingassignmentSet || []) {
-        if (!a?.subject) continue;
-        if (isAeeOrManagement && filterTeacherId && a.teacher?.id !== filterTeacherId) {
-          continue;
-        }
-        list.push({
-          id: extractNumericId(a.subject.id),
-          name: a.subject.name,
-          classId: cId,
-        });
-      }
-      map.set(cId, list);
-    }
-    return map;
-  }, [data, isAeeOrManagement, filterTeacherId]);
+  const filteredAndSortedItems = useMemo(() => {
+    const items = (data?.unmonitoredStudentItems || []).filter(
+      (item) => item?.student && item.student.isActive !== false
+    );
 
-  const filteredAndSortedStudents = useMemo(() => {
-    const list = (data?.unmonitoredStudents || []).filter((u) => u.isActive !== false);
-    return [...list]
-      .map((s) => {
+    return [...items]
+      .map((item) => {
+        const s = item.student;
         const classId = extractNumericId(s.classGroup?.id);
         return {
           ...s,
           numericId: extractNumericId(s.id),
-          subjects: subjectsByClassId.get(classId) || [],
+          classId,
+          subjects: (item.subjects || []).map((sub) => ({
+            id: extractNumericId(sub.id),
+            name: sub.name,
+            classId,
+          })),
         };
       })
       .sort((a, b) => {
@@ -185,7 +166,7 @@ export default function UnmonitoredStudents() {
         const nameB = (b.firstName || b.username).toLowerCase();
         return sortOrder === "asc" ? nameA.localeCompare(nameB) : nameB.localeCompare(nameA);
       });
-  }, [data, subjectsByClassId, sortOrder]);
+  }, [data, sortOrder]);
 
   const handleOpenSubjectDossie = (studentNumericId, sub) => {
     navigate(`/classes/${sub.classId}/subject/${sub.id}`, {
@@ -218,7 +199,7 @@ export default function UnmonitoredStudents() {
               </h2>
               <p className="text-xs font-bold text-slate-400 uppercase tracking-widest mt-1">
                 Plano sem preenchimento e/ou sem conversa com IA nos últimos 15 dias (
-                {filteredAndSortedStudents.length})
+                {filteredAndSortedItems.length})
               </p>
             </div>
             <button
@@ -322,7 +303,7 @@ export default function UnmonitoredStudents() {
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            {filteredAndSortedStudents.map((s) => {
+            {filteredAndSortedItems.map((s) => {
               const badge = getAdaptationBadge(s.teaProfile?.adaptationLevel);
               return (
                 <div
@@ -367,7 +348,7 @@ export default function UnmonitoredStudents() {
 
                     <div className="relative z-10">
                       <p className="text-[10px] font-black uppercase tracking-wider text-amber-700 mb-2">
-                        Disciplinas sem acompanhamento (15d):
+                        Disciplinas pendentes / sem acompanhamento:
                       </p>
                       {s.subjects.length > 0 ? (
                         <div className="flex flex-wrap gap-1.5">
@@ -384,7 +365,7 @@ export default function UnmonitoredStudents() {
                         </div>
                       ) : (
                         <p className="text-[11px] font-bold text-slate-400 italic">
-                          Nenhuma disciplina vinculada à turma.
+                          Sem conversa com IA nos últimos 15 dias.
                         </p>
                       )}
                     </div>

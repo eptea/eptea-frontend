@@ -23,19 +23,6 @@ const GET_PENDING_PLAN_STUDENTS_DATA = gql`
         id
         name
       }
-      teachingassignmentSet {
-        id
-        subject {
-          id
-          name
-        }
-        teacher {
-          id
-          firstName
-          lastName
-          username
-        }
-      }
     }
     usersByInstitution @include(if: $includeTeachers) {
       id
@@ -45,27 +32,33 @@ const GET_PENDING_PLAN_STUDENTS_DATA = gql`
       userType
       isActive
     }
-    pendingPlanStudents(
+    pendingPlanStudentItems(
       courseId: $courseId
       classGroupId: $classGroupId
       teacherId: $teacherId
     ) {
-      id
-      firstName
-      lastName
-      username
-      profileImage
-      isActive
-      classGroup {
+      student {
         id
-        name
-        course {
+        firstName
+        lastName
+        username
+        profileImage
+        isActive
+        classGroup {
           id
           name
+          course {
+            id
+            name
+          }
+        }
+        teaProfile {
+          adaptationLevel
         }
       }
-      teaProfile {
-        adaptationLevel
+      subjects {
+        id
+        name
       }
     }
   }
@@ -148,36 +141,24 @@ export default function TeacherPendingStudents() {
     return classes.filter((c) => c.course?.id === filterCourseId);
   }, [data, filterCourseId]);
 
-  const subjectsByClassId = useMemo(() => {
-    const map = new Map();
-    for (const cls of data?.myClasses || []) {
-      const cId = extractNumericId(cls.id);
-      const list = [];
-      for (const a of cls.teachingassignmentSet || []) {
-        if (!a?.subject) continue;
-        if (isAeeOrManagement && filterTeacherId && a.teacher?.id !== filterTeacherId) {
-          continue;
-        }
-        list.push({
-          id: extractNumericId(a.subject.id),
-          name: a.subject.name,
-          classId: cId,
-        });
-      }
-      map.set(cId, list);
-    }
-    return map;
-  }, [data, isAeeOrManagement, filterTeacherId]);
+  const filteredAndSortedItems = useMemo(() => {
+    const items = (data?.pendingPlanStudentItems || []).filter(
+      (item) => item?.student && item.student.isActive !== false
+    );
 
-  const filteredAndSortedStudents = useMemo(() => {
-    const list = (data?.pendingPlanStudents || []).filter((u) => u.isActive !== false);
-    return [...list]
-      .map((s) => {
+    return [...items]
+      .map((item) => {
+        const s = item.student;
         const classId = extractNumericId(s.classGroup?.id);
         return {
           ...s,
           numericId: extractNumericId(s.id),
-          subjects: subjectsByClassId.get(classId) || [],
+          classId,
+          subjects: (item.subjects || []).map((sub) => ({
+            id: extractNumericId(sub.id),
+            name: sub.name,
+            classId,
+          })),
         };
       })
       .sort((a, b) => {
@@ -185,7 +166,7 @@ export default function TeacherPendingStudents() {
         const nameB = (b.firstName || b.username).toLowerCase();
         return sortOrder === "asc" ? nameA.localeCompare(nameB) : nameB.localeCompare(nameA);
       });
-  }, [data, subjectsByClassId, sortOrder]);
+  }, [data, sortOrder]);
 
   const handleOpenSubjectDossie = (studentNumericId, sub) => {
     navigate(`/classes/${sub.classId}/subject/${sub.id}`, {
@@ -219,7 +200,7 @@ export default function TeacherPendingStudents() {
                   : "Alunos com Planos Pendentes"}
               </h2>
               <p className="text-xs font-bold text-slate-400 uppercase tracking-widest mt-1">
-                {filteredAndSortedStudents.length} aluno(s) com plano sem preenchimento no filtro atual
+                {filteredAndSortedItems.length} aluno(s) com plano sem preenchimento no filtro atual
               </p>
             </div>
             <button
@@ -323,7 +304,7 @@ export default function TeacherPendingStudents() {
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            {filteredAndSortedStudents.map((s) => {
+            {filteredAndSortedItems.map((s) => {
               const badge = getAdaptationBadge(s.teaProfile?.adaptationLevel);
               return (
                 <div
