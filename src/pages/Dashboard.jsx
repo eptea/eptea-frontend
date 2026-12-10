@@ -203,12 +203,16 @@ export default function Dashboard() {
                   value={stats.pendingPeis}
                   detail={
                     stats.pendingPeis > 0
-                      ? "Clique para abrir alunos e preencher PEI"
+                      ? "Clique para abrir alunos das suas disciplinas e preencher PEI"
                       : "Nenhum plano pendente no momento"
                   }
                   icon="⚠️"
                   color={stats.pendingPeis > 0 ? "red" : "emerald"}
-                  onClick={stats.pendingPeis > 0 ? () => navigate("/students") : undefined}
+                  onClick={
+                    stats.pendingPeis > 0
+                      ? () => navigate("/my-pending-students")
+                      : undefined
+                  }
                 />
                 <StatCard
                   title="Minhas Disciplinas"

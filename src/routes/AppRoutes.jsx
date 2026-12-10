@@ -19,6 +19,7 @@ import CourseDetail from "../features/planning/CourseDetail";
 import StudentList from "../features/users/StudentList";
 import StudentDossie from "../features/planning/StudentDossie";
 import SubjectStudents from "../features/planning/SubjectStudents";
+import TeacherPendingStudents from "../features/planning/TeacherPendingStudents";
 
 // --- DASHBOARD & ADMIN GLOBAL ---
 import Dashboard from "../pages/Dashboard";
@@ -57,6 +58,7 @@ export const AppRoutes = () => (
 
     {/* Rotas — Fluxo Acadêmico e Dossiê (Professor, AEE e Gestão) */}
     <Route element={<ProtectedRoute allowedRoles={["teacher", "aee", "management", "superuser"]} />}>
+      <Route path="/my-pending-students" element={<TeacherPendingStudents />} />
       <Route path="/courses" element={<CourseManagement />} />
       <Route path="/courses/:courseId/classes" element={<CourseDetail />} />
       <Route path="/classes/:id" element={<ClassDetail />} />
