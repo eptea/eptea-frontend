@@ -20,7 +20,7 @@ import { DocumentSection } from "../../components/dossie/DocumentSections";
 import { ModalDossie, ModalSubjectPlan } from "../../components/dossie/Modals";
 import StudentForum from "../../components/dossie/StudentForum";
 import AdaAssistantModal from "../../components/dossie/AdaAssistantModal";
-import AEEAttendanceModal from "../../components/dossie/AEEAttendanceModal"; // <-- Modal de Frequência Importado
+import AEEAttendanceModal from "../../components/dossie/AEEAttendanceModal";
 
 // --- QUERIES OTIMIZADAS (Sem a query 'me') ---
 const GET_STUDENT_DOSSIE = gql`
@@ -130,7 +130,7 @@ const UPDATE_SUBJECT_PLAN = gql`
     $evaluation: String
   ) {
     updateSubjectAccessibilityPlan(
-      studentId: $studentId
+      studentId: $id
       subjectId: $subjectId
       programmaticContent: $programmaticContent
       objectives: $objectives
@@ -170,9 +170,10 @@ export default function StudentDossie() {
   const [isEditingGlobal, setIsEditingGlobal] = useState(false);
   const [isEditingSubject, setIsEditingSubject] = useState(false);
   const [isAdaOpen, setIsAdaOpen] = useState(false);
+  const [adaMode, setAdaMode] = useState("ACTIVITY"); // 'PEI' | 'ACTIVITY'
   const [form, setForm] = useState({});
   const [subjectForm, setSubjectForm] = useState({});
-  const [isAttendanceOpen, setIsAttendanceOpen] = useState(false); // <-- Controle de abertura do Modal
+  const [isAttendanceOpen, setIsAttendanceOpen] = useState(false);
 
   useEffect(() => {
     if (data?.userById?.teaProfile) {
@@ -222,7 +223,6 @@ export default function StudentDossie() {
     return `${f?.charAt(0) || ""}${l?.charAt(0) || ""}`.toUpperCase();
   };
 
-  // Verificamos o carregamento de ambos: Query e Auth
   if (loading || authLoading)
     return (
       <div className="h-screen flex items-center justify-center bg-slate-50 font-black text-slate-300 animate-pulse text-xl uppercase tracking-widest">
@@ -244,18 +244,19 @@ export default function StudentDossie() {
     plan?.programmaticContent && plan.programmaticContent.trim().length > 0,
   );
 
-  const handleOpenAda = () => {
-  if (!isPlanFilled && user?.userType !== "teacher") {
-    Swal.fire({
-      icon: "warning",
-      title: "Plano Pendente",
-      text: "Aguarde o professor preencher o Plano de Acessibilidade da disciplina para liberar a Assistente Ada.",
-      confirmButtonColor: "#4f46e5",
-    });
-    return;
-  }
-  setIsAdaOpen(true);
-};
+  const handleOpenAda = (selectedMode = "ACTIVITY") => {
+    if (!isPlanFilled && user?.userType !== "teacher") {
+      Swal.fire({
+        icon: "warning",
+        title: "Plano Pendente",
+        text: "Aguarde o professor preencher o Plano de Acessibilidade da disciplina para liberar a Assistente Ada.",
+        confirmButtonColor: "#4f46e5",
+      });
+      return;
+    }
+    setAdaMode(selectedMode);
+    setIsAdaOpen(true);
+  };
 
   return (
     <div className="min-h-screen bg-[#F8FAFC]">
@@ -292,7 +293,6 @@ export default function StudentDossie() {
 
             {/* --- ÁREA DE BOTÕES DO DOSSIÊ --- */}
             <div className="flex flex-col sm:flex-row gap-3 z-10">
-              {/* Só aparece se for Gestão/AEE e se estiver na VISÃO GLOBAL (!currentSubjectId) */}
               {!currentSubjectId &&
                 ["aee", "management"].includes(user?.userType) && (
                   <button
@@ -312,7 +312,6 @@ export default function StudentDossie() {
                 </button>
               )}
             </div>
-            {/* --------------------------------- */}
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-10">
@@ -444,38 +443,72 @@ export default function StudentDossie() {
         </main>
       </div>
 
-      {/* BOTÃO ADA COM TRAVA VISUAL */}
+      {/* BOTÕES ADA: CHAT PEI E CHAT ATIVIDADES ADAPTADAS */}
       {currentSubjectId &&
         ["teacher", "aee"].includes(user?.userType) &&
         (() => {
           const canOpenAda = isPlanFilled || user?.userType === "teacher";
+          const statusIcon = isPlanFilled
+            ? null
+            : user?.userType === "teacher"
+              ? "📄"
+              : "🔒";
 
           return (
-            <button
-              type="button"
-              onClick={() => {
-                if (!canOpenAda) return;
-                handleOpenAda();
-              }}
-              title={
-                isPlanFilled
-                  ? "Abrir Assistente Ada"
-                  : user?.userType === "teacher"
-                    ? "Plano pendente: clique para anexar o PDF ou preencher"
-                    : "Aguardando o professor preencher o Plano da Disciplina"
-              }
-              className={`fixed bottom-10 right-10 w-16 h-16 rounded-full shadow-2xl flex items-center justify-center transition-all z-50 text-2xl ${
-                canOpenAda
-                  ? isPlanFilled
-                    ? "bg-indigo-600 text-white hover:scale-110 active:scale-95 cursor-pointer"
-                    : "bg-amber-500 text-white hover:scale-110 active:scale-95 cursor-pointer"
-                  : "bg-slate-300 text-slate-500 cursor-not-allowed opacity-80"
-              }`}
-            >
-              {isPlanFilled ? "✨" : user?.userType === "teacher" ? "📄" : "🔒"}
-            </button>
+            <div className="fixed bottom-8 right-8 flex flex-col sm:flex-row gap-3 z-50">
+              <button
+                type="button"
+                onClick={() => {
+                  if (!canOpenAda) return;
+                  handleOpenAda("PEI");
+                }}
+                title={
+                  isPlanFilled
+                    ? "Abrir chat da Ada para PEI"
+                    : user?.userType === "teacher"
+                      ? "Plano pendente: clique para anexar o PDF ou preencher (PEI)"
+                      : "Aguardando o professor preencher o Plano da Disciplina"
+                }
+                className={`px-5 py-3.5 rounded-full shadow-2xl flex items-center gap-2.5 transition-all text-xs font-black uppercase tracking-wider ${
+                  canOpenAda
+                    ? isPlanFilled
+                      ? "bg-indigo-600 text-white hover:scale-105 active:scale-95 cursor-pointer"
+                      : "bg-amber-500 text-white hover:scale-105 active:scale-95 cursor-pointer"
+                    : "bg-slate-300 text-slate-500 cursor-not-allowed opacity-80"
+                }`}
+              >
+                <span>{statusIcon || "📋"}</span>
+                <span>Chat PEI</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  if (!canOpenAda) return;
+                  handleOpenAda("ACTIVITY");
+                }}
+                title={
+                  isPlanFilled
+                    ? "Abrir chat da Ada para Atividades Adaptadas"
+                    : user?.userType === "teacher"
+                      ? "Plano pendente: clique para anexar o PDF ou preencher (Atividades)"
+                      : "Aguardando o professor preencher o Plano da Disciplina"
+                }
+                className={`px-5 py-3.5 rounded-full shadow-2xl flex items-center gap-2.5 transition-all text-xs font-black uppercase tracking-wider ${
+                  canOpenAda
+                    ? isPlanFilled
+                      ? "bg-[#00913f] text-white hover:scale-105 active:scale-95 cursor-pointer"
+                      : "bg-amber-500 text-white hover:scale-105 active:scale-95 cursor-pointer"
+                    : "bg-slate-300 text-slate-500 cursor-not-allowed opacity-80"
+                }`}
+              >
+                <span>{statusIcon || "📝"}</span>
+                <span>Chat Atividades</span>
+              </button>
+            </div>
           );
         })()}
+
       {isEditingGlobal && (
         <ModalDossie
           form={form}
@@ -500,6 +533,7 @@ export default function StudentDossie() {
           studentId={id}
           subjectId={currentSubjectId}
           teacherId={currentTeacherId}
+          initialMode={adaMode}
         />
       )}
 

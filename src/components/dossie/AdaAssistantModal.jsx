@@ -97,14 +97,21 @@ export default function AdaAssistantModal({
   studentId,
   subjectId,
   teacherId,
+  initialMode = "ACTIVITY",
 }) {
   const { user } = useAuth();
   const isTeacher = user?.userType === "teacher";
 
   const [question, setQuestion] = useState("");
-  const [mode, setMode] = useState("ACTIVITY"); // 'ACTIVITY' | 'PEI'
+  const [mode, setMode] = useState(initialMode); // 'ACTIVITY' | 'PEI'
   const bottomRef = useRef(null);
   const activeTeacherId = teacherId === "null" || !teacherId ? null : teacherId;
+
+  useEffect(() => {
+    if (isOpen) {
+      setMode(initialMode === "PEI" ? "PEI" : "ACTIVITY");
+    }
+  }, [isOpen, initialMode]);
 
   const { data, refetch } = useQuery(GET_ADA_DATA, {
     variables: { sid: studentId, subid: subjectId, tid: activeTeacherId },
