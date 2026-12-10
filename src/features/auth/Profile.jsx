@@ -104,14 +104,16 @@ export default function Profile() {
   const handleUpdate = async (e) => {
     e.preventDefault();
     try {
-      const { data: resData } = await updateProfile({
-        variables: {
-          first: form.first,
-          last: form.last,
-          email: form.email.trim(),
-          img: form.img,
-        },
-      });
+      const variables = {
+        first: form.first,
+        last: form.last,
+        email: form.email.trim(),
+      };
+      if (form.img) {
+        variables.img = form.img;
+      }
+
+      const { data: resData } = await updateProfile({ variables });
 
       if (resData?.updateProfile?.success === false) {
         Swal.fire(
@@ -133,7 +135,7 @@ export default function Profile() {
       Swal.fire("Erro", err.message, "error");
     }
   };
-
+  
   const handlePasswordUpdate = async (e) => {
     e.preventDefault();
     if (passForm.new !== passForm.confirm) {
