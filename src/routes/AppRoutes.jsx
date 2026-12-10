@@ -55,12 +55,12 @@ export const AppRoutes = () => (
       <Route path="/manage-assignments" element={<ManageAssignments />} />
       <Route path="/staff" element={<StaffList />} />
       <Route path="/students" element={<StudentList />} />
-      <Route path="/unmonitored-students" element={<UnmonitoredStudents />} />
     </Route>
 
-    {/* Rotas — Fluxo Acadêmico e Dossiê (Professor, AEE e Gestão) */}
+    {/* Rotas — Fluxo Acadêmico, Pendências e Dossiê (Professor, AEE e Gestão) */}
     <Route element={<ProtectedRoute allowedRoles={["teacher", "aee", "management", "superuser"]} />}>
       <Route path="/my-pending-students" element={<TeacherPendingStudents />} />
+      <Route path="/unmonitored-students" element={<UnmonitoredStudents />} />
       <Route path="/courses" element={<CourseManagement />} />
       <Route path="/courses/:courseId/classes" element={<CourseDetail />} />
       <Route path="/classes/:id" element={<ClassDetail />} />
