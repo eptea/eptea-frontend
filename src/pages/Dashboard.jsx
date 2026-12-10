@@ -256,7 +256,7 @@ export default function Dashboard() {
                   color={stats.invisibleStudents > 0 ? "amber" : "emerald"}
                   onClick={
                     canViewAllStudents && stats.invisibleStudents > 0
-                      ? () => navigate("/students")
+                      ? () => navigate("/unmonitored-students")
                       : undefined
                   }
                 />

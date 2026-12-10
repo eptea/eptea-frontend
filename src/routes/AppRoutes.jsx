@@ -20,6 +20,7 @@ import StudentList from "../features/users/StudentList";
 import StudentDossie from "../features/planning/StudentDossie";
 import SubjectStudents from "../features/planning/SubjectStudents";
 import TeacherPendingStudents from "../features/planning/TeacherPendingStudents";
+import UnmonitoredStudents from "../features/planning/UnmonitoredStudents";
 
 // --- DASHBOARD & ADMIN GLOBAL ---
 import Dashboard from "../pages/Dashboard";
@@ -54,6 +55,7 @@ export const AppRoutes = () => (
       <Route path="/manage-assignments" element={<ManageAssignments />} />
       <Route path="/staff" element={<StaffList />} />
       <Route path="/students" element={<StudentList />} />
+      <Route path="/unmonitored-students" element={<UnmonitoredStudents />} />
     </Route>
 
     {/* Rotas — Fluxo Acadêmico e Dossiê (Professor, AEE e Gestão) */}
