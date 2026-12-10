@@ -161,6 +161,25 @@ const IMPORT_PLAN_PDF = gql`
   }
 `;
 
+const IMPORT_PEI_PDF = gql`
+  mutation ImportPeiPdf($studentId: ID!, $subjectId: ID!, $pdfFile: Upload!) {
+    importPeiFromPdf(
+      studentId: $studentId
+      subjectId: $subjectId
+      pdfFile: $pdfFile
+    ) {
+      success
+      plan {
+        id
+        programmaticContent
+        objectives
+        methodology
+        evaluation
+      }
+    }
+  }
+`;
+
 function ModalDisciplinaPlan({
   form,
   setForm,
@@ -209,8 +228,8 @@ function ModalDisciplinaPlan({
         }
         await onRefetch();
         Swal.fire(
-          "Plano extraído!",
-          "Os campos do Plano da Disciplina foram preenchidos a partir do PDF.",
+          "Plano da disciplina carregado!",
+          "Os dados do plano da disciplina foram extraídos. Agora você pode conversar com a IA no Chat PEI e baixar o PDF.",
           "success",
         );
       }
@@ -228,7 +247,7 @@ function ModalDisciplinaPlan({
           <div>
             <h3 className="text-lg font-black italic">Plano da Disciplina</h3>
             <p className="text-[10px] text-emerald-100 font-bold uppercase tracking-widest">
-              Anexar PDF ou revisar dados da disciplina antes de gerar o PEI
+              Anexar PDF ou revisar dados da disciplina antes do Chat PEI
             </p>
           </div>
           <button
@@ -247,7 +266,7 @@ function ModalDisciplinaPlan({
                 Importação por PDF
               </p>
               <p className="text-emerald-800/80 mt-0.5">
-                Envie o PDF do plano de ensino para preencher os campos abaixo automaticamente.
+                Envie o PDF do plano de ensino para preencher os campos abaixo.
               </p>
             </div>
             <div>
@@ -373,6 +392,8 @@ export default function StudentDossie() {
 
   const [updateTEA] = useMutation(UPDATE_TEA);
   const [updateSubjectPlan] = useMutation(UPDATE_SUBJECT_PLAN);
+  const [importPeiPdf, { loading: importingPeiPdf }] =
+    useMutation(IMPORT_PEI_PDF);
 
   const [isEditingGlobal, setIsEditingGlobal] = useState(false);
   const [isEditingSubject, setIsEditingSubject] = useState(false);
@@ -427,6 +448,47 @@ export default function StudentDossie() {
     }
   };
 
+  const handlePeiPdfUpload = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    if (
+      file.type !== "application/pdf" &&
+      !file.name.toLowerCase().endsWith(".pdf")
+    ) {
+      Swal.fire(
+        "Arquivo inválido",
+        "Selecione um arquivo PDF do PEI.",
+        "warning",
+      );
+      e.target.value = "";
+      return;
+    }
+
+    try {
+      const { data: res } = await importPeiPdf({
+        variables: {
+          studentId: id,
+          subjectId: currentSubjectId,
+          pdfFile: file,
+        },
+      });
+
+      if (res?.importPeiFromPdf?.success) {
+        await refetch();
+        Swal.fire(
+          "Plano de Acessibilidade atualizado!",
+          "Os dados do PDF do PEI foram aplicados ao Plano de Acessibilidade.",
+          "success",
+        );
+      }
+    } catch (err) {
+      Swal.fire("Erro ao importar PDF do PEI", err.message, "error");
+    } finally {
+      e.target.value = "";
+    }
+  };
+
   const getInitials = (f, l) => {
     if (!f && !l) return "🎓";
     return `${f?.charAt(0) || ""}${l?.charAt(0) || ""}`.toUpperCase();
@@ -453,8 +515,6 @@ export default function StudentDossie() {
     plan?.programmaticContent && plan.programmaticContent.trim().length > 0,
   );
 
-  // Considera PEI criado quando os campos do Plano de Acessibilidade foram atualizados com o PEI
-  // (ex.: contém marcadores/estrutura de PEI ou metas/estratégias geradas)
   const hasPei = Boolean(
     plan &&
       (plan.objectives || plan.methodology || plan.evaluation) &&
@@ -481,8 +541,8 @@ export default function StudentDossie() {
     if (!hasPei) {
       Swal.fire({
         icon: "info",
-        title: "PEI ainda não criado",
-        text: "Primeiro anexe/preencha o Plano da Disciplina, gere o PEI no Chat PEI para preencher o Plano de Acessibilidade e só então gere atividades adaptadas com base no PEI.",
+        title: "PEI ainda não importado no Plano de Acessibilidade",
+        text: "Fale com a IA no Chat PEI, baixe o PDF (edite se quiser) e clique em 'Enviar PDF do PEI' para preencher o Plano de Acessibilidade antes de gerar atividades adaptadas.",
         confirmButtonColor: "#00913f",
       });
       return;
@@ -562,7 +622,7 @@ export default function StudentDossie() {
                       </p>
                     </div>
                     {user?.userType === "teacher" && (
-                      <div className="flex items-center gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
                         <button
                           type="button"
                           onClick={() => setIsDisciplinaModalOpen(true)}
@@ -570,6 +630,28 @@ export default function StudentDossie() {
                         >
                           📄 Plano da Disciplina
                         </button>
+
+                        <input
+                          type="file"
+                          accept="application/pdf,.pdf"
+                          id="upload-pei-pdf-dossie"
+                          className="hidden"
+                          onChange={handlePeiPdfUpload}
+                          disabled={importingPeiPdf}
+                        />
+                        <label
+                          htmlFor="upload-pei-pdf-dossie"
+                          className={`px-4 py-2.5 rounded-xl text-xs font-black transition-all uppercase shadow-sm cursor-pointer ${
+                            importingPeiPdf
+                              ? "bg-white/30 text-white/70 cursor-wait"
+                              : "bg-amber-400 text-slate-950 hover:bg-amber-300"
+                          }`}
+                        >
+                          {importingPeiPdf
+                            ? "Importando PEI..."
+                            : "📤 Enviar PDF do PEI"}
+                        </label>
+
                         <button
                           type="button"
                           onClick={() => setIsEditingSubject(true)}
@@ -687,7 +769,7 @@ export default function StudentDossie() {
         </main>
       </div>
 
-      {/* BOTÕES ADA: CHAT PEI (LIBERADO APÓS PLANO) E CHAT ATIVIDADES (LIBERADO APÓS PEI) */}
+      {/* BOTÕES ADA: CHAT PEI E CHAT ATIVIDADES */}
       {currentSubjectId &&
         ["teacher", "aee"].includes(user?.userType) &&
         (() => {
@@ -704,7 +786,7 @@ export default function StudentDossie() {
                 }}
                 title={
                   isPlanFilled
-                    ? "Gerar/ajustar PEI e preencher Plano de Acessibilidade"
+                    ? "Conversar com a IA para gerar o PEI e baixar o PDF"
                     : user?.userType === "teacher"
                       ? "Anexe o Plano da Disciplina primeiro para gerar o PEI"
                       : "Aguardando o Plano da Disciplina"
@@ -724,8 +806,8 @@ export default function StudentDossie() {
                 onClick={() => handleOpenAda("ACTIVITY")}
                 title={
                   canOpenActivity
-                    ? "Gerar atividades adaptadas com base no PEI"
-                    : "Crie o PEI no Chat PEI antes de gerar atividades adaptadas"
+                    ? "Gerar atividades adaptadas com base no PEI importado"
+                    : "Envie o PDF do PEI após gerar/editar para preencher o Plano de Acessibilidade"
                 }
                 className={`px-5 py-3.5 rounded-full shadow-2xl flex items-center gap-2.5 transition-all text-xs font-black uppercase tracking-wider ${
                   canOpenActivity
