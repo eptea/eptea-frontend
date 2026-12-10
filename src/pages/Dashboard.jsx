@@ -1,4 +1,4 @@
-import React, { useMemo } from "react";
+import React, { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useQuery, useMutation, gql } from "@apollo/client";
 import NavBar from "../layouts/Navbar";
@@ -17,15 +17,39 @@ const GET_NOTIFICATIONS = gql`
   query Notifications {
     myNotifications {
       id
+      notificationType
       message
       changeLevel
       createdAt
+      isRead
+      teacherSubjectId
+      teacherClassGroupId
+      forumTeacherId
       student {
         id
         firstName
         lastName
       }
-      isRead
+      actor {
+        id
+        firstName
+        userType
+      }
+      subject {
+        id
+        name
+      }
+      classGroup {
+        id
+        name
+      }
+      document {
+        id
+        title
+      }
+      observation {
+        id
+      }
     }
   }
 `;
@@ -55,43 +79,54 @@ function extractNumericId(relayOrRawId) {
   }
 }
 
-function getPendingBadge(message = "") {
-  const lower = message.toLowerCase();
+function getNotificationMeta(notification) {
+  const type = notification?.notificationType || "";
+  const lower = (notification?.message || "").toLowerCase();
 
-  if (lower.includes("pei") || lower.includes("plano") || lower.includes("acessibilidade")) {
+  if (type === "DOCUMENT_UPLOAD" || lower.includes("documento")) {
     return {
-      label: "Pendência: Plano / PEI",
-      badgeClass: "bg-amber-100 text-amber-800 border-amber-200",
-    };
-  }
-  if (lower.includes("aee") || lower.includes("atendimento") || lower.includes("frequência")) {
-    return {
-      label: "Acompanhamento AEE",
-      badgeClass: "bg-indigo-100 text-indigo-800 border-indigo-200",
-    };
-  }
-  if (lower.includes("documento") || lower.includes("laudo") || lower.includes("anexo")) {
-    return {
-      label: "Documento / Laudo",
+      key: "DOCUMENT_UPLOAD",
+      label: "Documento",
+      actionLabel: "Ver documento →",
       badgeClass: "bg-purple-100 text-purple-800 border-purple-200",
+      borderClass: "bg-purple-50/60 border-purple-500",
     };
   }
-  if (lower.includes("observação") || lower.includes("crise") || lower.includes("alerta")) {
+
+  if (type === "FORUM_MESSAGE" || lower.includes("fórum") || lower.includes("forum")) {
     return {
-      label: "Alerta Pedagógico",
+      key: "FORUM_MESSAGE",
+      label: "Fórum",
+      actionLabel: "Abrir mensagem →",
+      badgeClass: "bg-sky-100 text-sky-800 border-sky-200",
+      borderClass: "bg-sky-50/60 border-sky-500",
+    };
+  }
+
+  if (notification?.changeLevel === "HIGH") {
+    return {
+      key: "DOSSIER_UPDATE",
+      label: "Perfil • Alta",
+      actionLabel: "Abrir →",
       badgeClass: "bg-red-100 text-red-800 border-red-200",
+      borderClass: "bg-red-50/70 border-red-500",
     };
   }
 
   return {
-    label: "Atualização do Aluno",
-    badgeClass: "bg-slate-200 text-slate-700 border-slate-300",
+    key: "DOSSIER_UPDATE",
+    label: "Perfil do Aluno",
+    actionLabel: "Abrir →",
+    badgeClass: "bg-amber-100 text-amber-800 border-amber-200",
+    borderClass: "bg-amber-50/60 border-amber-500",
   };
 }
 
 export default function Dashboard() {
   const navigate = useNavigate();
   const { user, loading: userLoading } = useAuth();
+  const [filter, setFilter] = useState("ALL");
+  const [showAll, setShowAll] = useState(false);
 
   const { data: statsData, refetch: refetchStats } = useQuery(GET_DASHBOARD_STATS, {
     fetchPolicy: "network-only",
@@ -103,6 +138,61 @@ export default function Dashboard() {
   });
 
   const [markAsRead] = useMutation(MARK_NOTIFICATION_AS_READ);
+
+  const userType = user?.userType;
+  const isTeacher = userType === "teacher";
+  const canViewAllStudents = userType === "aee" || userType === "management";
+
+  const buildTargetRoute = (notification) => {
+    const studentId = extractNumericId(notification?.student?.id);
+    const directSubjectId = extractNumericId(notification?.subject?.id);
+    const teacherSubjectId = extractNumericId(notification?.teacherSubjectId);
+    const classId =
+      extractNumericId(notification?.classGroup?.id) ||
+      extractNumericId(notification?.teacherClassGroupId);
+    const docId = extractNumericId(notification?.document?.id);
+    const obsId = extractNumericId(notification?.observation?.id);
+    const forumTeacherId = extractNumericId(notification?.forumTeacherId);
+    const type = notification?.notificationType;
+
+    const chosenSubjectId = isTeacher
+      ? directSubjectId || teacherSubjectId
+      : directSubjectId;
+
+    if (type === "FORUM_MESSAGE") {
+      const params = new URLSearchParams();
+      params.set("tab", "forum");
+      if (obsId) params.set("obsId", obsId);
+      if (forumTeacherId) params.set("teacherId", forumTeacherId);
+
+      if (classId && chosenSubjectId) {
+        return `/classes/${classId}/subject/${chosenSubjectId}?${params.toString()}`;
+      }
+      if (studentId) {
+        return `/students/${studentId}/dossie?${params.toString()}`;
+      }
+      return null;
+    }
+
+    if (isTeacher && classId && chosenSubjectId) {
+      const params = new URLSearchParams();
+      if (type === "DOCUMENT_UPLOAD") {
+        params.set("tab", "documents");
+        if (docId) params.set("docId", docId);
+      }
+      const queryStr = params.toString();
+      return `/classes/${classId}/subject/${chosenSubjectId}${queryStr ? `?${queryStr}` : ""}`;
+    }
+
+    if (studentId) {
+      if (type === "DOCUMENT_UPLOAD" && docId) {
+        return `/students/${studentId}/dossie?tab=documents&docId=${docId}`;
+      }
+      return `/students/${studentId}/dossie`;
+    }
+
+    return null;
+  };
 
   const handleMarkAsRead = async (e, id) => {
     e.stopPropagation();
@@ -116,7 +206,7 @@ export default function Dashboard() {
   };
 
   const handleOpenNotificationTarget = async (notification) => {
-    const studentId = extractNumericId(notification?.student?.id);
+    const targetUrl = buildTargetRoute(notification);
 
     if (!notification.isRead) {
       try {
@@ -128,8 +218,8 @@ export default function Dashboard() {
       }
     }
 
-    if (studentId) {
-      navigate(`/students/${studentId}/dossie`);
+    if (targetUrl) {
+      navigate(targetUrl);
     }
   };
 
@@ -165,9 +255,21 @@ export default function Dashboard() {
   }, [statsData]);
 
   const notifications = notificationsData?.myNotifications || [];
-  const userType = user?.userType;
-  const isTeacher = userType === "teacher";
-  const canViewAllStudents = userType === "aee" || userType === "management";
+
+  const filteredNotifications = useMemo(() => {
+    return notifications.filter((n) => {
+      const meta = getNotificationMeta(n);
+      if (filter === "UNREAD") return !n.isRead;
+      if (filter === "DOSSIER_UPDATE") return meta.key === "DOSSIER_UPDATE";
+      if (filter === "DOCUMENT_UPLOAD") return meta.key === "DOCUMENT_UPLOAD";
+      if (filter === "FORUM_MESSAGE") return meta.key === "FORUM_MESSAGE";
+      return true;
+    });
+  }, [notifications, filter]);
+
+  const visibleNotifications = showAll
+    ? filteredNotifications
+    : filteredNotifications.slice(0, 6);
 
   if (userLoading) {
     return (
@@ -176,6 +278,14 @@ export default function Dashboard() {
       </div>
     );
   }
+
+  const filterOptions = [
+    { id: "ALL", label: `Todas (${notifications.length})` },
+    { id: "UNREAD", label: `Não lidas (${notifications.filter((n) => !n.isRead).length})` },
+    { id: "DOSSIER_UPDATE", label: "Perfil" },
+    { id: "DOCUMENT_UPLOAD", label: "Documentos" },
+    { id: "FORUM_MESSAGE", label: "Fórum" },
+  ];
 
   return (
     <div className="min-h-screen bg-[#F8FAFC]">
@@ -267,107 +377,158 @@ export default function Dashboard() {
           </div>
 
           {/* MURAL DE PENDÊNCIAS E ATUALIZAÇÕES */}
-          <div className="bg-white p-8 rounded-[3rem] shadow-sm border border-slate-100">
-            <div className="flex items-center justify-between mb-8">
-              <h2 className="text-xl font-black text-slate-800 italic text-center md:text-left">
+          <div className="bg-white p-6 md:p-8 rounded-[2.5rem] shadow-sm border border-slate-100">
+            <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 mb-6">
+              <h2 className="text-xl font-black text-slate-800 italic">
                 Mural de Pendências e Atualizações
               </h2>
-            </div>
 
-            {notifications.length === 0 ? (
-              <div className="py-20 text-center">
-                <p className="text-slate-400 font-bold italic">
-                  Nenhuma movimentação pedagógica recente.
-                </p>
-              </div>
-            ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {notifications.map((n) => {
-                  const badge = getPendingBadge(n.message);
-                  const studentId = extractNumericId(n?.student?.id);
-                  const hasTarget = Boolean(studentId);
-
+              <div className="flex flex-wrap gap-2">
+                {filterOptions.map((opt) => {
+                  const active = filter === opt.id;
                   return (
-                    <div
-                      key={n.id}
-                      role={hasTarget ? "button" : undefined}
-                      tabIndex={hasTarget ? 0 : undefined}
-                      onClick={hasTarget ? () => handleOpenNotificationTarget(n) : undefined}
-                      onKeyDown={
-                        hasTarget
-                          ? (e) => {
-                              if (e.key === "Enter" || e.key === " ") {
-                                e.preventDefault();
-                                handleOpenNotificationTarget(n);
-                              }
-                            }
-                          : undefined
-                      }
-                      className={`p-5 rounded-[2rem] border-l-8 transition-all relative ${
-                        hasTarget ? "hover:shadow-md hover:-translate-y-0.5 cursor-pointer" : ""
-                      } ${n.isRead ? "opacity-65 grayscale-[40%]" : ""} ${
-                        n.changeLevel === "HIGH"
-                          ? "bg-red-50 border-red-500 shadow-red-50"
-                          : n.changeLevel === "MEDIUM"
-                          ? "bg-amber-50 border-amber-500 shadow-amber-50"
-                          : "bg-slate-50 border-slate-300"
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => {
+                        setFilter(opt.id);
+                        setShowAll(false);
+                      }}
+                      className={`px-3 py-1.5 rounded-full text-xs font-black transition-all border ${
+                        active
+                          ? "bg-indigo-600 text-white border-indigo-600 shadow-sm"
+                          : "bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100"
                       }`}
                     >
-                      {!n.isRead && (
-                        <button
-                          type="button"
-                          onClick={(e) => handleMarkAsRead(e, n.id)}
-                          className="absolute bottom-5 right-5 w-8 h-8 flex items-center justify-center bg-white rounded-full text-emerald-500 shadow hover:bg-emerald-50 hover:scale-110 transition-all z-10"
-                          title="Marcar como visto"
-                        >
-                          ✔️
-                        </button>
-                      )}
-
-                      <div className="flex flex-wrap justify-between items-center gap-2 mb-3">
-                        <span
-                          className={`text-[10px] font-black uppercase px-2.5 py-1 rounded-full border ${badge.badgeClass}`}
-                        >
-                          {badge.label}
-                        </span>
-
-                        <span className="text-[10px] font-black uppercase text-slate-400 tracking-tighter">
-                          {new Date(n.createdAt).toLocaleDateString()} •{" "}
-                          {new Date(n.createdAt).toLocaleTimeString([], {
-                            hour: "2-digit",
-                            minute: "2-digit",
-                          })}
-                        </span>
-                      </div>
-
-                      <p
-                        className={`text-sm font-bold leading-tight mb-4 ${
-                          n.isRead ? "text-slate-500" : "text-slate-700"
-                        }`}
-                      >
-                        {n.message}
-                      </p>
-
-                      <div className="flex items-center justify-between gap-3">
-                        <div className="flex items-center gap-3 bg-white/60 p-2 rounded-xl w-fit pr-4">
-                          <div className="w-8 h-8 rounded-full bg-indigo-600 text-white flex items-center justify-center text-xs font-black">
-                            {n.student?.firstName?.[0] || "?"}
-                          </div>
-                          <span className="text-xs font-black text-slate-600 uppercase">
-                            {n.student?.firstName} {n.student?.lastName}
-                          </span>
-                        </div>
-
-                        {hasTarget && (
-                          <span className="text-[11px] font-black text-indigo-600 uppercase tracking-wider mr-9">
-                            Abrir →
-                          </span>
-                        )}
-                      </div>
-                    </div>
+                      {opt.label}
+                    </button>
                   );
                 })}
               </div>
+            </div>
+
+            {visibleNotifications.length === 0 ? (
+              <div className="py-16 text-center">
+                <p className="text-slate-400 font-bold italic">
+                  Nenhuma movimentação encontrada para este filtro.
+                </p>
+              </div>
+            ) : (
+              <>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+                  {visibleNotifications.map((n) => {
+                    const meta = getNotificationMeta(n);
+                    const targetUrl = buildTargetRoute(n);
+                    const hasTarget = Boolean(targetUrl);
+
+                    return (
+                      <div
+                        key={n.id}
+                        role={hasTarget ? "button" : undefined}
+                        tabIndex={hasTarget ? 0 : undefined}
+                        onClick={hasTarget ? () => handleOpenNotificationTarget(n) : undefined}
+                        onKeyDown={
+                          hasTarget
+                            ? (e) => {
+                                if (e.key === "Enter" || e.key === " ") {
+                                  e.preventDefault();
+                                  handleOpenNotificationTarget(n);
+                                }
+                              }
+                            : undefined
+                        }
+                        className={`p-4 rounded-2xl border-l-4 transition-all flex flex-col justify-between gap-3 ${
+                          hasTarget
+                            ? "hover:shadow-md hover:-translate-y-0.5 cursor-pointer"
+                            : ""
+                        } ${n.isRead ? "opacity-65 grayscale-[30%]" : ""} ${meta.borderClass}`}
+                      >
+                        <div>
+                          <div className="flex items-center justify-between gap-2 mb-2">
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              <span
+                                className={`text-[10px] font-black uppercase px-2.5 py-0.5 rounded-full border ${meta.badgeClass}`}
+                              >
+                                {meta.label}
+                              </span>
+                              {!n.isRead && (
+                                <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded-full bg-indigo-600 text-white">
+                                  Nova
+                                </span>
+                              )}
+                            </div>
+
+                            <div className="flex items-center gap-2">
+                              <span className="text-[10px] font-bold text-slate-400">
+                                {new Date(n.createdAt).toLocaleDateString()} •{" "}
+                                {new Date(n.createdAt).toLocaleTimeString([], {
+                                  hour: "2-digit",
+                                  minute: "2-digit",
+                                })}
+                              </span>
+
+                              {!n.isRead && (
+                                <button
+                                  type="button"
+                                  onClick={(e) => handleMarkAsRead(e, n.id)}
+                                  className="px-2 py-0.5 rounded-lg bg-white text-emerald-600 border border-emerald-200 text-[10px] font-black hover:bg-emerald-50 transition-colors"
+                                  title="Marcar como lida"
+                                >
+                                  ✓ Lida
+                                </button>
+                              )}
+                            </div>
+                          </div>
+
+                          <p
+                            className={`text-sm font-bold leading-snug line-clamp-2 ${
+                              n.isRead ? "text-slate-500" : "text-slate-800"
+                            }`}
+                          >
+                            {n.message}
+                          </p>
+                        </div>
+
+                        <div className="flex items-center justify-between gap-2 pt-2 border-t border-black/5">
+                          <div className="flex items-center gap-2 min-w-0">
+                            <div className="w-7 h-7 rounded-full bg-indigo-600 text-white flex items-center justify-center text-[11px] font-black shrink-0">
+                              {n.student?.firstName?.[0] || "?"}
+                            </div>
+                            <span className="text-xs font-black text-slate-700 truncate">
+                              {n.student?.firstName} {n.student?.lastName}
+                            </span>
+                            {n.subject?.name && (
+                              <span className="hidden sm:inline-block text-[10px] font-bold px-2 py-0.5 rounded-md bg-white/80 text-slate-600 truncate max-w-[140px]">
+                                {n.subject.name}
+                              </span>
+                            )}
+                          </div>
+
+                          {hasTarget && (
+                            <span className="text-[11px] font-black text-indigo-600 shrink-0">
+                              {meta.actionLabel}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {filteredNotifications.length > 6 && (
+                  <div className="mt-6 text-center">
+                    <button
+                      type="button"
+                      onClick={() => setShowAll((prev) => !prev)}
+                      className="px-4 py-2 rounded-xl text-xs font-black text-indigo-600 bg-indigo-50 hover:bg-indigo-100 transition-colors"
+                    >
+                      {showAll
+                        ? "Mostrar menos"
+                        : `Ver todas (${filteredNotifications.length})`}
+                    </button>
+                  </div>
+                )}
+              </>
             )}
           </div>
         </main>
