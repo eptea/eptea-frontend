@@ -11,6 +11,7 @@ const GET_ME = gql`
     me {
       id
       username
+      email
       firstName
       lastName
       userType
@@ -23,12 +24,24 @@ const GET_ME = gql`
 `;
 
 const UPDATE_PROFILE = gql`
-  mutation UpdateProfile($first: String!, $last: String!, $img: Upload) {
-    updateProfile(firstName: $first, lastName: $last, profileImage: $img) {
+  mutation UpdateProfile(
+    $first: String!
+    $last: String!
+    $email: String
+    $img: Upload
+  ) {
+    updateProfile(
+      firstName: $first
+      lastName: $last
+      email: $email
+      profileImage: $img
+    ) {
       success
+      message
       user {
         firstName
         lastName
+        email
         profileImage
       }
     }
@@ -52,7 +65,7 @@ export default function Profile() {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isPassModalOpen, setIsPassModalOpen] = useState(false);
 
-  const [form, setForm] = useState({ first: "", last: "", img: null });
+  const [form, setForm] = useState({ first: "", last: "", email: "", img: null });
   const [passForm, setPassForm] = useState({ old: "", new: "", confirm: "" });
 
   const [updateProfile, { loading: updating }] = useMutation(UPDATE_PROFILE);
@@ -79,15 +92,41 @@ export default function Profile() {
   }
 
   const handleOpenModal = () => {
-    setForm({ first: user.firstName || "", last: user.lastName || "", img: null });
+    setForm({
+      first: user.firstName || "",
+      last: user.lastName || "",
+      email: user.email || "",
+      img: null,
+    });
     setIsModalOpen(true);
   };
 
   const handleUpdate = async (e) => {
     e.preventDefault();
     try {
-      await updateProfile({ variables: form });
-      Swal.fire("Sucesso!", "Perfil atualizado com sucesso.", "success");
+      const { data: resData } = await updateProfile({
+        variables: {
+          first: form.first,
+          last: form.last,
+          email: form.email.trim(),
+          img: form.img,
+        },
+      });
+
+      if (resData?.updateProfile?.success === false) {
+        Swal.fire(
+          "Atenção",
+          resData.updateProfile.message || "Não foi possível atualizar o perfil.",
+          "warning"
+        );
+        return;
+      }
+
+      Swal.fire(
+        "Sucesso!",
+        resData?.updateProfile?.message || "Perfil atualizado com sucesso.",
+        "success"
+      );
       setIsModalOpen(false);
       refetch();
     } catch (err) {
@@ -177,6 +216,20 @@ export default function Profile() {
                   <p className="text-slate-500 font-medium">
                     Conta de acesso • @{user.username} • {user.userType}
                   </p>
+                  <p className="text-sm font-bold mt-2">
+                    ✉️{" "}
+                    {user.email ? (
+                      <span className="text-slate-700">{user.email}</span>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={handleOpenModal}
+                        className="text-amber-600 underline hover:text-amber-700"
+                      >
+                        E-mail não cadastrado — clique para adicionar para recuperação de senha
+                      </button>
+                    )}
+                  </p>
                   <p className="text-blue-600 font-bold mt-1 uppercase text-xs tracking-widest">
                     🏫 {user.institution?.name || "Unidade EPTEA"}
                   </p>
@@ -231,6 +284,19 @@ export default function Profile() {
                         required
                       />
                     </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-[10px] font-black text-slate-400 uppercase mb-2 ml-1">
+                      E-mail (para recuperação de senha)
+                    </label>
+                    <input
+                      type="email"
+                      placeholder="seu.email@exemplo.com"
+                      className="w-full px-4 py-3 rounded-xl border focus:ring-2 focus:ring-blue-500 outline-none font-bold"
+                      value={form.email}
+                      onChange={(e) => setForm({ ...form, email: e.target.value })}
+                    />
                   </div>
 
                   <div>
