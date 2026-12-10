@@ -143,6 +143,7 @@ export default function Login() {
               <label className="block text-[10px] font-black text-slate-400 uppercase tracking-widest">
                 Senha
               </label>
+              {/*
               <button
                 type="button"
                 onClick={() => setIsResetModalOpen(true)}
@@ -150,6 +151,7 @@ export default function Login() {
               >
                 Esqueci minha senha
               </button>
+              */}
             </div>
 
             <div className="relative">
