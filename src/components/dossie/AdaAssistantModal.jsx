@@ -98,6 +98,7 @@ export default function AdaAssistantModal({
   subjectId,
   teacherId,
   initialMode = "ACTIVITY",
+  onPlanUpdated,
 }) {
   const { user } = useAuth();
   const isTeacher = user?.userType === "teacher";
@@ -123,6 +124,10 @@ export default function AdaAssistantModal({
   const isPlanFilled = Boolean(
     plan?.programmaticContent && plan.programmaticContent.trim().length > 0,
   );
+  const hasPei = Boolean(
+    isPlanFilled &&
+      (plan?.objectives || plan?.methodology || plan?.evaluation),
+  );
 
   const filteredHistory = (data?.adaHistory || []).filter((item) => {
     const itemIsPei =
@@ -139,7 +144,10 @@ export default function AdaAssistantModal({
   if (!isOpen) return null;
 
   const handleAsk = async () => {
-    if (!question.trim() || thinking || !isPlanFilled) return;
+    if (!question.trim() || thinking) return;
+    if (isPeiChat && !isPlanFilled) return;
+    if (!isPeiChat && !hasPei) return;
+
     const currentQ = question;
     setQuestion("");
     try {
@@ -152,7 +160,10 @@ export default function AdaAssistantModal({
           mode,
         },
       });
-      refetch();
+      await refetch();
+      if (isPeiChat && typeof onPlanUpdated === "function") {
+        await onPlanUpdated();
+      }
     } catch (e) {
       Swal.fire("Atenção", e.message, "warning");
     }
@@ -185,9 +196,12 @@ export default function AdaAssistantModal({
 
       if (res?.importSubjectPlanFromPdf?.success) {
         await refetch();
+        if (typeof onPlanUpdated === "function") {
+          await onPlanUpdated();
+        }
         Swal.fire(
-          "Plano preenchido!",
-          "Os campos do Plano de Acessibilidade foram extraídos do PDF. A Ada já está liberada!",
+          "Plano da disciplina carregado!",
+          "Agora você pode gerar o PEI no Chat PEI para preencher o Plano de Acessibilidade.",
           "success",
         );
       }
@@ -305,8 +319,8 @@ export default function AdaAssistantModal({
           <div class="content-box"><span class="label">Habilidades e Hiperfoco:</span> ${p?.strengthsAndInterests || "Sem registros no dossiê."}</div>
 
           <div class="section-title">PARTE II - PLANO DE ACESSIBILIDADE (PROFESSOR)</div>
-          <div class="content-box"><span class="label">Conteúdos Programáticos:</span> ${plan?.programmaticContent || "Pendente de preenchimento."}</div>
-          <div class="content-box"><span class="label">Metodologia Sugerida:</span> ${plan?.methodology || "Pendente de preenchimento."}</div>
+          <div class="content-box"><span class="label">Conteúdos / Adaptação:</span> ${plan?.programmaticContent || "Pendente de preenchimento."}</div>
+          <div class="content-box"><span class="label">Metodologia (PEI):</span> ${plan?.methodology || "Pendente de preenchimento."}</div>
 
           <div class="ai-content">
             <div class="section-title">METAS, ESTRATÉGIAS E AVALIAÇÃO (ADAPTAÇÃO CURRICULAR)</div>
@@ -323,6 +337,8 @@ export default function AdaAssistantModal({
     printWindow.document.close();
     setTimeout(() => printWindow.print(), 700);
   };
+
+  const isBlocked = isPeiChat ? !isPlanFilled : !hasPei;
 
   return (
     <div className="fixed inset-0 z-[110] flex items-center justify-end p-4 md:p-10 bg-slate-900/20 backdrop-blur-sm">
@@ -343,8 +359,8 @@ export default function AdaAssistantModal({
               </h3>
               <p className="text-[9px] text-white/80 font-black uppercase tracking-widest">
                 {isPeiChat
-                  ? "Planejamento & Metas do PEI"
-                  : "Adaptação de Atividades & Aulas"}
+                  ? "Gera PEI & Preenche Plano de Acessibilidade"
+                  : "Adapta Atividades com Base no PEI"}
               </p>
             </div>
           </div>
@@ -358,68 +374,88 @@ export default function AdaAssistantModal({
         </div>
 
         {/* ÁREA DE MENSAGENS OU BLOQUEIO */}
-        {!isPlanFilled ? (
+        {isBlocked ? (
           <div className="flex-1 flex flex-col items-center justify-center p-8 text-center bg-slate-50">
             <div className="w-20 h-20 rounded-3xl bg-amber-100 text-amber-600 flex items-center justify-center text-4xl mb-5 shadow-inner">
               🔒
             </div>
-            <h4 className="text-xl font-black text-slate-800 mb-2">
-              Plano da Disciplina Pendente
-            </h4>
 
-            {isTeacher ? (
+            {isPeiChat ? (
               <>
-                <p className="text-sm text-slate-500 leading-relaxed mb-6">
-                  Preencha o <strong>Plano de Acessibilidade</strong> desta
-                  matéria ou anexe o PDF do plano de ensino para preenchimento
-                  automático.
-                </p>
+                <h4 className="text-xl font-black text-slate-800 mb-2">
+                  Plano da Disciplina Pendente
+                </h4>
+                {isTeacher ? (
+                  <>
+                    <p className="text-sm text-slate-500 leading-relaxed mb-6">
+                      Anexe o PDF ou preencha os dados do{" "}
+                      <strong>Plano da Disciplina</strong> antes de gerar o PEI.
+                    </p>
 
-                <div className="w-full max-w-xs space-y-3">
-                  <input
-                    type="file"
-                    accept="application/pdf,.pdf"
-                    id="ada-plan-pdf-upload"
-                    className="hidden"
-                    onChange={handlePdfUpload}
-                    disabled={importingPdf}
-                  />
-                  <label
-                    htmlFor="ada-plan-pdf-upload"
-                    className={`w-full py-3.5 px-5 rounded-2xl font-black text-xs uppercase shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer ${
-                      importingPdf
-                        ? "bg-slate-300 text-slate-500 cursor-wait"
-                        : "bg-[#00913f] text-white hover:bg-green-700"
-                    }`}
-                  >
-                    <span>📄</span>
-                    {importingPdf
-                      ? "Extraindo dados do PDF..."
-                      : "Anexar Plano em PDF"}
-                  </label>
+                    <div className="w-full max-w-xs space-y-3">
+                      <input
+                        type="file"
+                        accept="application/pdf,.pdf"
+                        id="ada-plan-pdf-upload"
+                        className="hidden"
+                        onChange={handlePdfUpload}
+                        disabled={importingPdf}
+                      />
+                      <label
+                        htmlFor="ada-plan-pdf-upload"
+                        className={`w-full py-3.5 px-5 rounded-2xl font-black text-xs uppercase shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer ${
+                          importingPdf
+                            ? "bg-slate-300 text-slate-500 cursor-wait"
+                            : "bg-[#00913f] text-white hover:bg-green-700"
+                        }`}
+                      >
+                        <span>📄</span>
+                        {importingPdf
+                          ? "Extraindo dados do PDF..."
+                          : "Anexar Plano em PDF"}
+                      </label>
 
-                  <button
-                    type="button"
-                    onClick={onClose}
-                    className="w-full py-3 px-6 bg-indigo-600 text-white rounded-2xl font-black text-xs uppercase shadow-lg hover:bg-indigo-700 transition-all"
-                  >
-                    Voltar e Preencher Manualmente
-                  </button>
-                </div>
+                      <button
+                        type="button"
+                        onClick={onClose}
+                        className="w-full py-3 px-6 bg-indigo-600 text-white rounded-2xl font-black text-xs uppercase shadow-lg hover:bg-indigo-700 transition-all"
+                      >
+                        Voltar ao Dossiê
+                      </button>
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <p className="text-sm text-slate-500 leading-relaxed mb-6">
+                      O <strong>Plano da Disciplina</strong> ainda não foi
+                      cadastrado pelo professor responsável.
+                    </p>
+                    <button
+                      type="button"
+                      onClick={onClose}
+                      className="px-6 py-3 bg-indigo-600 text-white rounded-2xl font-black text-xs uppercase shadow-lg hover:bg-indigo-700 transition-all"
+                    >
+                      Voltar
+                    </button>
+                  </>
+                )}
               </>
             ) : (
               <>
+                <h4 className="text-xl font-black text-slate-800 mb-2">
+                  PEI Ainda Não Criado
+                </h4>
                 <p className="text-sm text-slate-500 leading-relaxed mb-6">
-                  O <strong>Plano de Acessibilidade</strong> desta disciplina
-                  ainda não foi preenchido pelo professor. Apenas o docente
-                  responsável pode cadastrar ou importar o plano.
+                  Para gerar atividades adaptadas com economia de tokens, o{" "}
+                  <strong>PEI</strong> precisa estar criado e salvo no{" "}
+                  <strong>Plano de Acessibilidade</strong> desta disciplina.
                 </p>
                 <button
                   type="button"
                   onClick={onClose}
                   className="px-6 py-3 bg-indigo-600 text-white rounded-2xl font-black text-xs uppercase shadow-lg hover:bg-indigo-700 transition-all"
                 >
-                  Voltar
+                  Ir para o Chat PEI
                 </button>
               </>
             )}
@@ -434,8 +470,8 @@ export default function AdaAssistantModal({
                   </span>
                   <p className="text-xs font-bold uppercase tracking-wider">
                     {isPeiChat
-                      ? "Nenhuma mensagem neste chat de PEI ainda."
-                      : "Nenhuma mensagem neste chat de atividades ainda."}
+                      ? "Peça para a Ada gerar o PEI com base no plano da disciplina."
+                      : "Envie seu pedido para adaptar atividades usando o PEI."}
                   </p>
                 </div>
               ) : (
@@ -557,8 +593,8 @@ export default function AdaAssistantModal({
                   } outline-none text-sm text-slate-700 resize-none shadow-inner`}
                   placeholder={
                     isPeiChat
-                      ? "Ex: Gere a tabela completa de metas do PEI para o bimestre..."
-                      : "Ex: Sugira uma atividade prática sobre frações usando o hiperfoco..."
+                      ? "Ex: Gere o PEI desta disciplina e preencha o Plano de Acessibilidade..."
+                      : "Ex: Crie uma atividade prática sobre frações usando o hiperfoco do PEI..."
                   }
                   rows="1"
                   value={question}

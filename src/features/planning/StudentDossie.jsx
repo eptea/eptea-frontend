@@ -142,6 +142,213 @@ const UPDATE_SUBJECT_PLAN = gql`
   }
 `;
 
+const IMPORT_PLAN_PDF = gql`
+  mutation ImportPlanPdf($studentId: ID!, $subjectId: ID!, $pdfFile: Upload!) {
+    importSubjectPlanFromPdf(
+      studentId: $studentId
+      subjectId: $subjectId
+      pdfFile: $pdfFile
+    ) {
+      success
+      plan {
+        id
+        programmaticContent
+        objectives
+        methodology
+        evaluation
+      }
+    }
+  }
+`;
+
+function ModalDisciplinaPlan({
+  form,
+  setForm,
+  studentId,
+  subjectId,
+  onClose,
+  onSave,
+  onRefetch,
+}) {
+  const [importPlanPdf, { loading: importingPdf }] = useMutation(IMPORT_PLAN_PDF);
+
+  const handlePdfUpload = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    if (
+      file.type !== "application/pdf" &&
+      !file.name.toLowerCase().endsWith(".pdf")
+    ) {
+      Swal.fire(
+        "Arquivo inválido",
+        "Selecione um arquivo PDF do plano de ensino.",
+        "warning",
+      );
+      return;
+    }
+
+    try {
+      const { data: res } = await importPlanPdf({
+        variables: {
+          studentId,
+          subjectId,
+          pdfFile: file,
+        },
+      });
+
+      if (res?.importSubjectPlanFromPdf?.success) {
+        const updatedPlan = res.importSubjectPlanFromPdf.plan;
+        if (updatedPlan) {
+          setForm({
+            programmaticContent: updatedPlan.programmaticContent || "",
+            objectives: updatedPlan.objectives || "",
+            methodology: updatedPlan.methodology || "",
+            evaluation: updatedPlan.evaluation || "",
+          });
+        }
+        await onRefetch();
+        Swal.fire(
+          "Plano extraído!",
+          "Os campos do Plano da Disciplina foram preenchidos a partir do PDF.",
+          "success",
+        );
+      }
+    } catch (err) {
+      Swal.fire("Erro ao ler PDF", err.message, "error");
+    } finally {
+      e.target.value = "";
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-[120] flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm">
+      <div className="bg-white w-full max-w-2xl rounded-[2.5rem] shadow-2xl border border-slate-200 overflow-hidden max-h-[90vh] flex flex-col">
+        <div className="bg-emerald-700 px-8 py-5 flex items-center justify-between text-white">
+          <div>
+            <h3 className="text-lg font-black italic">Plano da Disciplina</h3>
+            <p className="text-[10px] text-emerald-100 font-bold uppercase tracking-widest">
+              Anexar PDF ou revisar dados da disciplina antes de gerar o PEI
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="w-9 h-9 rounded-full hover:bg-white/15 flex items-center justify-center font-bold"
+          >
+            ✕
+          </button>
+        </div>
+
+        <div className="p-6 md:p-8 overflow-y-auto space-y-5 flex-1">
+          <div className="flex flex-wrap items-center justify-between gap-3 bg-emerald-50 border border-emerald-200 rounded-2xl p-4">
+            <div className="text-xs text-emerald-900">
+              <p className="font-black uppercase tracking-wider">
+                Importação por PDF
+              </p>
+              <p className="text-emerald-800/80 mt-0.5">
+                Envie o PDF do plano de ensino para preencher os campos abaixo automaticamente.
+              </p>
+            </div>
+            <div>
+              <input
+                type="file"
+                accept="application/pdf,.pdf"
+                id="modal-disciplina-pdf"
+                className="hidden"
+                onChange={handlePdfUpload}
+                disabled={importingPdf}
+              />
+              <label
+                htmlFor="modal-disciplina-pdf"
+                className={`px-4 py-2.5 rounded-xl font-black text-xs uppercase cursor-pointer inline-flex items-center gap-2 transition-all ${
+                  importingPdf
+                    ? "bg-slate-300 text-slate-500 cursor-wait"
+                    : "bg-emerald-700 text-white hover:bg-emerald-800"
+                }`}
+              >
+                <span>📄</span>
+                <span>{importingPdf ? "Lendo PDF..." : "Enviar PDF"}</span>
+              </label>
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-[11px] font-black uppercase tracking-wider text-slate-500 mb-1.5">
+              Conteúdo Programático
+            </label>
+            <textarea
+              rows={3}
+              className="w-full rounded-2xl border border-slate-200 bg-slate-50 p-3.5 text-sm text-slate-700 focus:ring-2 focus:ring-emerald-600 outline-none"
+              value={form.programmaticContent || ""}
+              onChange={(e) =>
+                setForm({ ...form, programmaticContent: e.target.value })
+              }
+              placeholder="Conteúdos da disciplina..."
+            />
+          </div>
+
+          <div>
+            <label className="block text-[11px] font-black uppercase tracking-wider text-slate-500 mb-1.5">
+              Objetivos
+            </label>
+            <textarea
+              rows={2}
+              className="w-full rounded-2xl border border-slate-200 bg-slate-50 p-3.5 text-sm text-slate-700 focus:ring-2 focus:ring-emerald-600 outline-none"
+              value={form.objectives || ""}
+              onChange={(e) => setForm({ ...form, objectives: e.target.value })}
+              placeholder="Objetivos da disciplina..."
+            />
+          </div>
+
+          <div>
+            <label className="block text-[11px] font-black uppercase tracking-wider text-slate-500 mb-1.5">
+              Metodologia
+            </label>
+            <textarea
+              rows={2}
+              className="w-full rounded-2xl border border-slate-200 bg-slate-50 p-3.5 text-sm text-slate-700 focus:ring-2 focus:ring-emerald-600 outline-none"
+              value={form.methodology || ""}
+              onChange={(e) => setForm({ ...form, methodology: e.target.value })}
+              placeholder="Metodologia da disciplina..."
+            />
+          </div>
+
+          <div>
+            <label className="block text-[11px] font-black uppercase tracking-wider text-slate-500 mb-1.5">
+              Avaliação
+            </label>
+            <textarea
+              rows={2}
+              className="w-full rounded-2xl border border-slate-200 bg-slate-50 p-3.5 text-sm text-slate-700 focus:ring-2 focus:ring-emerald-600 outline-none"
+              value={form.evaluation || ""}
+              onChange={(e) => setForm({ ...form, evaluation: e.target.value })}
+              placeholder="Critérios de avaliação..."
+            />
+          </div>
+        </div>
+
+        <div className="px-8 py-5 bg-slate-50 border-t border-slate-200 flex justify-end gap-3">
+          <button
+            type="button"
+            onClick={onClose}
+            className="px-5 py-2.5 rounded-xl text-xs font-black uppercase text-slate-600 hover:bg-slate-200 transition-all"
+          >
+            Fechar
+          </button>
+          <button
+            type="button"
+            onClick={onSave}
+            className="px-6 py-2.5 rounded-xl text-xs font-black uppercase bg-emerald-700 text-white hover:bg-emerald-800 transition-all shadow-md"
+          >
+            Salvar Plano da Disciplina
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export default function StudentDossie() {
   const { id } = useParams();
   const navigate = useNavigate();
@@ -169,6 +376,7 @@ export default function StudentDossie() {
 
   const [isEditingGlobal, setIsEditingGlobal] = useState(false);
   const [isEditingSubject, setIsEditingSubject] = useState(false);
+  const [isDisciplinaModalOpen, setIsDisciplinaModalOpen] = useState(false);
   const [isAdaOpen, setIsAdaOpen] = useState(false);
   const [adaMode, setAdaMode] = useState("ACTIVITY"); // 'PEI' | 'ACTIVITY'
   const [form, setForm] = useState({});
@@ -210,8 +418,9 @@ export default function StudentDossie() {
           ...subjectForm,
         },
       });
-      Swal.fire("Sucesso!", "Plano da Disciplina Salvo.", "success");
+      Swal.fire("Sucesso!", "Plano salvo.", "success");
       setIsEditingSubject(false);
+      setIsDisciplinaModalOpen(false);
       refetch();
     } catch (e) {
       Swal.fire("Erro", e.message, "error");
@@ -244,17 +453,42 @@ export default function StudentDossie() {
     plan?.programmaticContent && plan.programmaticContent.trim().length > 0,
   );
 
+  // Considera PEI criado quando os campos do Plano de Acessibilidade foram atualizados com o PEI
+  // (ex.: contém marcadores/estrutura de PEI ou metas/estratégias geradas)
+  const hasPei = Boolean(
+    plan &&
+      (plan.objectives || plan.methodology || plan.evaluation) &&
+      plan.programmaticContent &&
+      plan.programmaticContent.trim().length > 0,
+  );
+
   const handleOpenAda = (selectedMode = "ACTIVITY") => {
-    if (!isPlanFilled && user?.userType !== "teacher") {
+    if (selectedMode === "PEI") {
+      if (!isPlanFilled && user?.userType !== "teacher") {
+        Swal.fire({
+          icon: "warning",
+          title: "Plano da Disciplina Pendente",
+          text: "Aguarde o professor anexar/preencher o Plano da Disciplina antes de gerar o PEI.",
+          confirmButtonColor: "#4f46e5",
+        });
+        return;
+      }
+      setAdaMode("PEI");
+      setIsAdaOpen(true);
+      return;
+    }
+
+    if (!hasPei) {
       Swal.fire({
-        icon: "warning",
-        title: "Plano Pendente",
-        text: "Aguarde o professor preencher o Plano de Acessibilidade da disciplina para liberar a Assistente Ada.",
-        confirmButtonColor: "#4f46e5",
+        icon: "info",
+        title: "PEI ainda não criado",
+        text: "Primeiro anexe/preencha o Plano da Disciplina, gere o PEI no Chat PEI para preencher o Plano de Acessibilidade e só então gere atividades adaptadas com base no PEI.",
+        confirmButtonColor: "#00913f",
       });
       return;
     }
-    setAdaMode(selectedMode);
+
+    setAdaMode("ACTIVITY");
     setIsAdaOpen(true);
   };
 
@@ -318,32 +552,42 @@ export default function StudentDossie() {
             <div className="lg:col-span-8 space-y-10">
               {currentSubjectId && (
                 <div className="bg-white rounded-[2.5rem] shadow-sm border border-slate-100 overflow-hidden transition-all hover:shadow-md">
-                  <div className="bg-indigo-600 px-8 py-6 flex justify-between items-center text-white">
+                  <div className="bg-indigo-600 px-8 py-6 flex flex-wrap gap-3 justify-between items-center text-white">
                     <div>
                       <h2 className="text-lg font-black italic">
                         Plano de Acessibilidade
                       </h2>
                       <p className="text-[10px] text-indigo-200 font-bold uppercase tracking-widest">
-                        Contexto da Disciplina
+                        PEI da Disciplina
                       </p>
                     </div>
                     {user?.userType === "teacher" && (
-                      <button
-                        onClick={() => setIsEditingSubject(true)}
-                        className="bg-white/20 px-5 py-2.5 rounded-xl text-xs font-black hover:bg-white/30 transition-all uppercase"
-                      >
-                        ✏️ Ajustar
-                      </button>
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setIsDisciplinaModalOpen(true)}
+                          className="bg-emerald-600 hover:bg-emerald-500 px-4 py-2.5 rounded-xl text-xs font-black transition-all uppercase shadow-sm"
+                        >
+                          📄 Plano da Disciplina
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setIsEditingSubject(true)}
+                          className="bg-white/20 px-5 py-2.5 rounded-xl text-xs font-black hover:bg-white/30 transition-all uppercase"
+                        >
+                          ✏️ Ajustar
+                        </button>
+                      </div>
                     )}
                   </div>
                   <div className="p-8 grid md:grid-cols-2 gap-8">
                     <PlanField
-                      label="Conteúdos"
+                      label="Conteúdos / Adaptação"
                       value={plan?.programmaticContent}
                     />
-                    <PlanField label="Objetivos" value={plan?.objectives} />
-                    <PlanField label="Metodologia" value={plan?.methodology} />
-                    <PlanField label="Avaliação" value={plan?.evaluation} />
+                    <PlanField label="Objetivos (PEI)" value={plan?.objectives} />
+                    <PlanField label="Metodologia (PEI)" value={plan?.methodology} />
+                    <PlanField label="Avaliação (PEI)" value={plan?.evaluation} />
                   </div>
                 </div>
               )}
@@ -443,66 +687,53 @@ export default function StudentDossie() {
         </main>
       </div>
 
-      {/* BOTÕES ADA: CHAT PEI E CHAT ATIVIDADES ADAPTADAS */}
+      {/* BOTÕES ADA: CHAT PEI (LIBERADO APÓS PLANO) E CHAT ATIVIDADES (LIBERADO APÓS PEI) */}
       {currentSubjectId &&
         ["teacher", "aee"].includes(user?.userType) &&
         (() => {
-          const canOpenAda = isPlanFilled || user?.userType === "teacher";
-          const statusIcon = isPlanFilled
-            ? null
-            : user?.userType === "teacher"
-              ? "📄"
-              : "🔒";
+          const canOpenPei = isPlanFilled || user?.userType === "teacher";
+          const canOpenActivity = hasPei;
 
           return (
             <div className="fixed bottom-8 right-8 flex flex-col sm:flex-row gap-3 z-50">
               <button
                 type="button"
                 onClick={() => {
-                  if (!canOpenAda) return;
+                  if (!canOpenPei) return;
                   handleOpenAda("PEI");
                 }}
                 title={
                   isPlanFilled
-                    ? "Abrir chat da Ada para PEI"
+                    ? "Gerar/ajustar PEI e preencher Plano de Acessibilidade"
                     : user?.userType === "teacher"
-                      ? "Plano pendente: clique para anexar o PDF ou preencher (PEI)"
-                      : "Aguardando o professor preencher o Plano da Disciplina"
+                      ? "Anexe o Plano da Disciplina primeiro para gerar o PEI"
+                      : "Aguardando o Plano da Disciplina"
                 }
                 className={`px-5 py-3.5 rounded-full shadow-2xl flex items-center gap-2.5 transition-all text-xs font-black uppercase tracking-wider ${
-                  canOpenAda
-                    ? isPlanFilled
-                      ? "bg-indigo-600 text-white hover:scale-105 active:scale-95 cursor-pointer"
-                      : "bg-amber-500 text-white hover:scale-105 active:scale-95 cursor-pointer"
+                  canOpenPei
+                    ? "bg-indigo-600 text-white hover:scale-105 active:scale-95 cursor-pointer"
                     : "bg-slate-300 text-slate-500 cursor-not-allowed opacity-80"
                 }`}
               >
-                <span>{statusIcon || "📋"}</span>
+                <span>{isPlanFilled ? "📋" : "🔒"}</span>
                 <span>Chat PEI</span>
               </button>
 
               <button
                 type="button"
-                onClick={() => {
-                  if (!canOpenAda) return;
-                  handleOpenAda("ACTIVITY");
-                }}
+                onClick={() => handleOpenAda("ACTIVITY")}
                 title={
-                  isPlanFilled
-                    ? "Abrir chat da Ada para Atividades Adaptadas"
-                    : user?.userType === "teacher"
-                      ? "Plano pendente: clique para anexar o PDF ou preencher (Atividades)"
-                      : "Aguardando o professor preencher o Plano da Disciplina"
+                  canOpenActivity
+                    ? "Gerar atividades adaptadas com base no PEI"
+                    : "Crie o PEI no Chat PEI antes de gerar atividades adaptadas"
                 }
                 className={`px-5 py-3.5 rounded-full shadow-2xl flex items-center gap-2.5 transition-all text-xs font-black uppercase tracking-wider ${
-                  canOpenAda
-                    ? isPlanFilled
-                      ? "bg-[#00913f] text-white hover:scale-105 active:scale-95 cursor-pointer"
-                      : "bg-amber-500 text-white hover:scale-105 active:scale-95 cursor-pointer"
-                    : "bg-slate-300 text-slate-500 cursor-not-allowed opacity-80"
+                  canOpenActivity
+                    ? "bg-[#00913f] text-white hover:scale-105 active:scale-95 cursor-pointer"
+                    : "bg-slate-200 text-slate-500 hover:bg-slate-300 cursor-pointer"
                 }`}
               >
-                <span>{statusIcon || "📝"}</span>
+                <span>{canOpenActivity ? "📝" : "🔒"}</span>
                 <span>Chat Atividades</span>
               </button>
             </div>
@@ -525,6 +756,17 @@ export default function StudentDossie() {
           onSave={handleSaveSubject}
         />
       )}
+      {isDisciplinaModalOpen && currentSubjectId && (
+        <ModalDisciplinaPlan
+          form={subjectForm}
+          setForm={setSubjectForm}
+          studentId={id}
+          subjectId={currentSubjectId}
+          onClose={() => setIsDisciplinaModalOpen(false)}
+          onSave={handleSaveSubject}
+          onRefetch={refetch}
+        />
+      )}
 
       {currentSubjectId && (
         <AdaAssistantModal
@@ -534,6 +776,7 @@ export default function StudentDossie() {
           subjectId={currentSubjectId}
           teacherId={currentTeacherId}
           initialMode={adaMode}
+          onPlanUpdated={refetch}
         />
       )}
 
