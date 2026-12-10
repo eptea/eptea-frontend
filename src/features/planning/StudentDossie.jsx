@@ -130,7 +130,7 @@ const UPDATE_SUBJECT_PLAN = gql`
     $evaluation: String
   ) {
     updateSubjectAccessibilityPlan(
-      studentId: $id
+      studentId: $studentId
       subjectId: $subjectId
       programmaticContent: $programmaticContent
       objectives: $objectives
