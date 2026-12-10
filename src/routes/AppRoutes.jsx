@@ -28,6 +28,7 @@ import InstitutionList from "../features/admin/InstitutionList";
 import CreateInstitution from "../features/institutions/CreateInstitution";
 
 import EducationalGames from "../features/planning/EducationalGames";
+import StudentsWithoutSubjects from "../features/planning/StudentsWithoutSubjects";
 
 export const AppRoutes = () => (
   <Routes>
@@ -55,6 +56,7 @@ export const AppRoutes = () => (
       <Route path="/manage-assignments" element={<ManageAssignments />} />
       <Route path="/staff" element={<StaffList />} />
       <Route path="/students" element={<StudentList />} />
+      <Route path="/students-without-subjects" element={<StudentsWithoutSubjects />} />
     </Route>
 
     {/* Rotas — Fluxo Acadêmico, Pendências e Dossiê (Professor, AEE e Gestão) */}

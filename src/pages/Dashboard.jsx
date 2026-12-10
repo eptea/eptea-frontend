@@ -140,6 +140,7 @@ export default function Dashboard() {
       notificationsCount: 0,
       pendingPeis: 0,
       invisibleStudents: 0,
+      studentsWithoutSubjectsCount: 0,
       totalSubjects: 0,
       totalClasses: 0,
       totalCourses: 0,
@@ -195,7 +196,7 @@ export default function Dashboard() {
           </header>
 
           {/* CARDS DE RESUMO */}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-10">
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6 mb-10">
             {isTeacher ? (
               <>
                 <StatCard
@@ -209,7 +210,7 @@ export default function Dashboard() {
                 <StatCard
                   title="Alunos Sem Acompanhamento"
                   value={stats.unmonitoredStudentsCount}
-                  detail="Plano sem preenchimento e/ou sem conversa com IA > 15 dias"
+                  detail="Com disciplina: plano sem preenchimento e/ou sem IA > 15 dias"
                   icon="🧊"
                   color={stats.unmonitoredStudentsCount > 0 ? "amber" : "emerald"}
                   onClick={() => navigate("/unmonitored-students")}
@@ -237,11 +238,21 @@ export default function Dashboard() {
                 <StatCard
                   title="Alunos Sem Acompanhamento"
                   value={stats.invisibleStudents}
-                  detail="Plano pendente e/ou sem conversa com IA > 15 dias (todos docentes)"
+                  detail="Com disciplina: plano pendente e/ou sem IA > 15 dias"
                   icon="🧊"
                   color={stats.invisibleStudents > 0 ? "amber" : "emerald"}
                   onClick={
                     canViewAllStudents ? () => navigate("/unmonitored-students") : undefined
+                  }
+                />
+                <StatCard
+                  title="Alunos Sem Disciplinas"
+                  value={stats.studentsWithoutSubjectsCount}
+                  detail="Turma sem disciplinas atribuídas (AEE e Gestão)"
+                  icon="📭"
+                  color={stats.studentsWithoutSubjectsCount > 0 ? "indigo" : "emerald"}
+                  onClick={
+                    canViewAllStudents ? () => navigate("/students-without-subjects") : undefined
                   }
                 />
                 <StatCard
