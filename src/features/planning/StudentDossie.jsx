@@ -17,7 +17,7 @@ import {
   PlanField,
 } from "../../components/dossie/UIComponents";
 import { DocumentSection } from "../../components/dossie/DocumentSections";
-import { ModalDossie, ModalSubjectPlan } from "../../components/dossie/Modals";
+import { ModalDossie } from "../../components/dossie/Modals";
 import StudentForum from "../../components/dossie/StudentForum";
 import AdaAssistantModal from "../../components/dossie/AdaAssistantModal";
 import AEEAttendanceModal from "../../components/dossie/AEEAttendanceModal";
@@ -368,6 +368,198 @@ function ModalDisciplinaPlan({
   );
 }
 
+function ModalPeiAjuste({
+  form,
+  setForm,
+  studentId,
+  subjectId,
+  onClose,
+  onSave,
+  onRefetch,
+}) {
+  const [importPeiPdf, { loading: importingPeiPdf }] =
+    useMutation(IMPORT_PEI_PDF);
+
+  const handlePeiPdfUpload = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    if (
+      file.type !== "application/pdf" &&
+      !file.name.toLowerCase().endsWith(".pdf")
+    ) {
+      Swal.fire(
+        "Arquivo inválido",
+        "Selecione um arquivo PDF do PEI.",
+        "warning",
+      );
+      e.target.value = "";
+      return;
+    }
+
+    try {
+      const { data: res } = await importPeiPdf({
+        variables: {
+          studentId,
+          subjectId,
+          pdfFile: file,
+        },
+      });
+
+      if (res?.importPeiFromPdf?.success) {
+        const updatedPlan = res.importPeiFromPdf.plan;
+        if (updatedPlan) {
+          setForm({
+            programmaticContent: updatedPlan.programmaticContent || "",
+            objectives: updatedPlan.objectives || "",
+            methodology: updatedPlan.methodology || "",
+            evaluation: updatedPlan.evaluation || "",
+          });
+        }
+        await onRefetch();
+        Swal.fire(
+          "PEI importado!",
+          "Os dados do PDF do PEI foram aplicados ao Plano de Acessibilidade.",
+          "success",
+        );
+      }
+    } catch (err) {
+      Swal.fire("Erro ao importar PDF do PEI", err.message, "error");
+    } finally {
+      e.target.value = "";
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-[120] flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm">
+      <div className="bg-white w-full max-w-2xl rounded-[2.5rem] shadow-2xl border border-slate-200 overflow-hidden max-h-[90vh] flex flex-col">
+        <div className="bg-indigo-600 px-8 py-5 flex items-center justify-between text-white">
+          <div>
+            <h3 className="text-lg font-black italic">Ajustar PEI</h3>
+            <p className="text-[10px] text-indigo-200 font-bold uppercase tracking-widest">
+              Plano de Acessibilidade • Enviar PDF do PEI ou editar manualmente
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="w-9 h-9 rounded-full hover:bg-white/15 flex items-center justify-center font-bold"
+          >
+            ✕
+          </button>
+        </div>
+
+        <div className="p-6 md:p-8 overflow-y-auto space-y-5 flex-1">
+          <div className="flex flex-wrap items-center justify-between gap-3 bg-indigo-50 border border-indigo-200 rounded-2xl p-4">
+            <div className="text-xs text-indigo-950">
+              <p className="font-black uppercase tracking-wider">
+                Importar PDF do PEI
+              </p>
+              <p className="text-indigo-800/80 mt-0.5">
+                Após falar com a IA no Chat PEI e baixar/editar o PDF, envie o PDF aqui para preencher o PEI.
+              </p>
+            </div>
+            <div>
+              <input
+                type="file"
+                accept="application/pdf,.pdf"
+                id="modal-pei-pdf"
+                className="hidden"
+                onChange={handlePeiPdfUpload}
+                disabled={importingPeiPdf}
+              />
+              <label
+                htmlFor="modal-pei-pdf"
+                className={`px-4 py-2.5 rounded-xl font-black text-xs uppercase cursor-pointer inline-flex items-center gap-2 transition-all ${
+                  importingPeiPdf
+                    ? "bg-slate-300 text-slate-500 cursor-wait"
+                    : "bg-indigo-600 text-white hover:bg-indigo-700"
+                }`}
+              >
+                <span>📤</span>
+                <span>
+                  {importingPeiPdf ? "Importando PDF..." : "Enviar PDF do PEI"}
+                </span>
+              </label>
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-[11px] font-black uppercase tracking-wider text-slate-500 mb-1.5">
+              Conteúdos / Adaptação (PEI)
+            </label>
+            <textarea
+              rows={3}
+              className="w-full rounded-2xl border border-slate-200 bg-slate-50 p-3.5 text-sm text-slate-700 focus:ring-2 focus:ring-indigo-600 outline-none"
+              value={form.programmaticContent || ""}
+              onChange={(e) =>
+                setForm({ ...form, programmaticContent: e.target.value })
+              }
+              placeholder="Conteúdos / adaptações do PEI..."
+            />
+          </div>
+
+          <div>
+            <label className="block text-[11px] font-black uppercase tracking-wider text-slate-500 mb-1.5">
+              Objetivos (PEI)
+            </label>
+            <textarea
+              rows={2}
+              className="w-full rounded-2xl border border-slate-200 bg-slate-50 p-3.5 text-sm text-slate-700 focus:ring-2 focus:ring-indigo-600 outline-none"
+              value={form.objectives || ""}
+              onChange={(e) => setForm({ ...form, objectives: e.target.value })}
+              placeholder="Objetivos do PEI..."
+            />
+          </div>
+
+          <div>
+            <label className="block text-[11px] font-black uppercase tracking-wider text-slate-500 mb-1.5">
+              Metodologia (PEI)
+            </label>
+            <textarea
+              rows={3}
+              className="w-full rounded-2xl border border-slate-200 bg-slate-50 p-3.5 text-sm text-slate-700 focus:ring-2 focus:ring-indigo-600 outline-none"
+              value={form.methodology || ""}
+              onChange={(e) => setForm({ ...form, methodology: e.target.value })}
+              placeholder="Metodologia / procedimentos do PEI..."
+            />
+          </div>
+
+          <div>
+            <label className="block text-[11px] font-black uppercase tracking-wider text-slate-500 mb-1.5">
+              Avaliação (PEI)
+            </label>
+            <textarea
+              rows={2}
+              className="w-full rounded-2xl border border-slate-200 bg-slate-50 p-3.5 text-sm text-slate-700 focus:ring-2 focus:ring-indigo-600 outline-none"
+              value={form.evaluation || ""}
+              onChange={(e) => setForm({ ...form, evaluation: e.target.value })}
+              placeholder="Critérios de avaliação do PEI..."
+            />
+          </div>
+        </div>
+
+        <div className="px-8 py-5 bg-slate-50 border-t border-slate-200 flex justify-end gap-3">
+          <button
+            type="button"
+            onClick={onClose}
+            className="px-5 py-2.5 rounded-xl text-xs font-black uppercase text-slate-600 hover:bg-slate-200 transition-all"
+          >
+            Fechar
+          </button>
+          <button
+            type="button"
+            onClick={onSave}
+            className="px-6 py-2.5 rounded-xl text-xs font-black uppercase bg-indigo-600 text-white hover:bg-indigo-700 transition-all shadow-md"
+          >
+            Salvar PEI
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export default function StudentDossie() {
   const { id } = useParams();
   const navigate = useNavigate();
@@ -392,11 +584,9 @@ export default function StudentDossie() {
 
   const [updateTEA] = useMutation(UPDATE_TEA);
   const [updateSubjectPlan] = useMutation(UPDATE_SUBJECT_PLAN);
-  const [importPeiPdf, { loading: importingPeiPdf }] =
-    useMutation(IMPORT_PEI_PDF);
 
   const [isEditingGlobal, setIsEditingGlobal] = useState(false);
-  const [isEditingSubject, setIsEditingSubject] = useState(false);
+  const [isEditingPei, setIsEditingPei] = useState(false);
   const [isDisciplinaModalOpen, setIsDisciplinaModalOpen] = useState(false);
   const [isAdaOpen, setIsAdaOpen] = useState(false);
   const [adaMode, setAdaMode] = useState("ACTIVITY"); // 'PEI' | 'ACTIVITY'
@@ -439,53 +629,12 @@ export default function StudentDossie() {
           ...subjectForm,
         },
       });
-      Swal.fire("Sucesso!", "Plano salvo.", "success");
-      setIsEditingSubject(false);
+      Swal.fire("Sucesso!", "Salvo com sucesso.", "success");
+      setIsEditingPei(false);
       setIsDisciplinaModalOpen(false);
       refetch();
     } catch (e) {
       Swal.fire("Erro", e.message, "error");
-    }
-  };
-
-  const handlePeiPdfUpload = async (e) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-
-    if (
-      file.type !== "application/pdf" &&
-      !file.name.toLowerCase().endsWith(".pdf")
-    ) {
-      Swal.fire(
-        "Arquivo inválido",
-        "Selecione um arquivo PDF do PEI.",
-        "warning",
-      );
-      e.target.value = "";
-      return;
-    }
-
-    try {
-      const { data: res } = await importPeiPdf({
-        variables: {
-          studentId: id,
-          subjectId: currentSubjectId,
-          pdfFile: file,
-        },
-      });
-
-      if (res?.importPeiFromPdf?.success) {
-        await refetch();
-        Swal.fire(
-          "Plano de Acessibilidade atualizado!",
-          "Os dados do PDF do PEI foram aplicados ao Plano de Acessibilidade.",
-          "success",
-        );
-      }
-    } catch (err) {
-      Swal.fire("Erro ao importar PDF do PEI", err.message, "error");
-    } finally {
-      e.target.value = "";
     }
   };
 
@@ -542,7 +691,7 @@ export default function StudentDossie() {
       Swal.fire({
         icon: "info",
         title: "PEI ainda não importado no Plano de Acessibilidade",
-        text: "Fale com a IA no Chat PEI, baixe o PDF (edite se quiser) e clique em 'Enviar PDF do PEI' para preencher o Plano de Acessibilidade antes de gerar atividades adaptadas.",
+        text: "Fale com a IA no Chat PEI, baixe o PDF (edite se quiser), abra 'Ajustar' no Plano de Acessibilidade e envie o PDF do PEI ali para preencher o PEI antes de gerar atividades adaptadas.",
         confirmButtonColor: "#00913f",
       });
       return;
@@ -622,7 +771,7 @@ export default function StudentDossie() {
                       </p>
                     </div>
                     {user?.userType === "teacher" && (
-                      <div className="flex flex-wrap items-center gap-2">
+                      <div className="flex items-center gap-2">
                         <button
                           type="button"
                           onClick={() => setIsDisciplinaModalOpen(true)}
@@ -630,31 +779,9 @@ export default function StudentDossie() {
                         >
                           📄 Plano da Disciplina
                         </button>
-
-                        <input
-                          type="file"
-                          accept="application/pdf,.pdf"
-                          id="upload-pei-pdf-dossie"
-                          className="hidden"
-                          onChange={handlePeiPdfUpload}
-                          disabled={importingPeiPdf}
-                        />
-                        <label
-                          htmlFor="upload-pei-pdf-dossie"
-                          className={`px-4 py-2.5 rounded-xl text-xs font-black transition-all uppercase shadow-sm cursor-pointer ${
-                            importingPeiPdf
-                              ? "bg-white/30 text-white/70 cursor-wait"
-                              : "bg-amber-400 text-slate-950 hover:bg-amber-300"
-                          }`}
-                        >
-                          {importingPeiPdf
-                            ? "Importando PEI..."
-                            : "📤 Enviar PDF do PEI"}
-                        </label>
-
                         <button
                           type="button"
-                          onClick={() => setIsEditingSubject(true)}
+                          onClick={() => setIsEditingPei(true)}
                           className="bg-white/20 px-5 py-2.5 rounded-xl text-xs font-black hover:bg-white/30 transition-all uppercase"
                         >
                           ✏️ Ajustar
@@ -807,7 +934,7 @@ export default function StudentDossie() {
                 title={
                   canOpenActivity
                     ? "Gerar atividades adaptadas com base no PEI importado"
-                    : "Envie o PDF do PEI após gerar/editar para preencher o Plano de Acessibilidade"
+                    : "Envie o PDF do PEI dentro de Ajustar PEI após gerar/editar para preencher o Plano de Acessibilidade"
                 }
                 className={`px-5 py-3.5 rounded-full shadow-2xl flex items-center gap-2.5 transition-all text-xs font-black uppercase tracking-wider ${
                   canOpenActivity
@@ -830,12 +957,15 @@ export default function StudentDossie() {
           onSave={handleSaveGlobal}
         />
       )}
-      {isEditingSubject && (
-        <ModalSubjectPlan
+      {isEditingPei && currentSubjectId && (
+        <ModalPeiAjuste
           form={subjectForm}
           setForm={setSubjectForm}
-          onClose={() => setIsEditingSubject(false)}
+          studentId={id}
+          subjectId={currentSubjectId}
+          onClose={() => setIsEditingPei(false)}
           onSave={handleSaveSubject}
+          onRefetch={refetch}
         />
       )}
       {isDisciplinaModalOpen && currentSubjectId && (
