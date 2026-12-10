@@ -662,6 +662,11 @@ export default function StudentDossie() {
   const [peiForm, setPeiForm] = useState({});
   const [isAttendanceOpen, setIsAttendanceOpen] = useState(false);
 
+  // Garante que abrir ou trocar de aluno/disciplina não deixe a rolagem travada lá embaixo
+  useEffect(() => {
+    window.scrollTo({ top: 0, left: 0, behavior: "instant" });
+  }, [id, currentSubjectId, currentTeacherId]);
+
   useEffect(() => {
     if (data?.userById?.teaProfile) {
       const { __typename, ...clean } = data.userById.teaProfile;
@@ -799,7 +804,7 @@ export default function StudentDossie() {
   };
 
   return (
-    <div className="min-h-screen bg-[#F8FAFC]">
+    <div className="min-h-screen bg-[#F8FAFC] overflow-anchor-none">
       <NavBar user={user} />
       <div className="flex">
         <Sidebar user={user} />
@@ -946,12 +951,14 @@ export default function StudentDossie() {
               </div>
 
               {currentSubjectId && (
-                <StudentForum
-                  studentId={id}
-                  subjectId={currentSubjectId}
-                  teacherId={currentTeacherId}
-                  userType={user?.userType}
-                />
+                <div className="overflow-anchor-none">
+                  <StudentForum
+                    studentId={id}
+                    subjectId={currentSubjectId}
+                    teacherId={currentTeacherId}
+                    userType={user?.userType}
+                  />
+                </div>
               )}
             </div>
 
