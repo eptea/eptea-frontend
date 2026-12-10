@@ -201,26 +201,18 @@ export default function Dashboard() {
                 <StatCard
                   title="Planos Pendentes"
                   value={stats.pendingPeis}
-                  detail={
-                    stats.pendingPeis > 0
-                      ? "Clique para abrir alunos das suas disciplinas e preencher PEI"
-                      : "Nenhum plano pendente no momento"
-                  }
+                  detail="Planos de acessibilidade sem preenchimento"
                   icon="⚠️"
                   color={stats.pendingPeis > 0 ? "red" : "emerald"}
-                  onClick={
-                    stats.pendingPeis > 0
-                      ? () => navigate("/my-pending-students")
-                      : undefined
-                  }
+                  onClick={() => navigate("/my-pending-students")}
                 />
                 <StatCard
-                  title="Minhas Disciplinas"
-                  value={stats.totalSubjects}
-                  detail="Clique para acessar cursos e turmas"
-                  icon="📘"
-                  color="indigo"
-                  onClick={() => navigate("/courses")}
+                  title="Alunos Sem Acompanhamento"
+                  value={stats.unmonitoredStudentsCount}
+                  detail="Plano sem preenchimento e/ou sem conversa com IA > 15 dias"
+                  icon="🧊"
+                  color={stats.unmonitoredStudentsCount > 0 ? "amber" : "emerald"}
+                  onClick={() => navigate("/unmonitored-students")}
                 />
                 <StatCard
                   title="Alertas"
@@ -233,31 +225,23 @@ export default function Dashboard() {
             ) : (
               <>
                 <StatCard
-                  title="Alunos"
-                  value={stats.totalStudents}
-                  detail={
-                    canViewAllStudents
-                      ? "Clique para ver os alunos"
-                      : "Total da instituição"
+                  title="Planos Sem Preenchimento"
+                  value={stats.pendingPeis}
+                  detail="Planos pendentes de todos os professores"
+                  icon="📄"
+                  color={stats.pendingPeis > 0 ? "red" : "emerald"}
+                  onClick={
+                    canViewAllStudents ? () => navigate("/my-pending-students") : undefined
                   }
-                  icon="🎓"
-                  color="indigo"
-                  onClick={canViewAllStudents ? () => navigate("/students") : undefined}
                 />
                 <StatCard
                   title="Alunos Sem Acompanhamento"
                   value={stats.invisibleStudents}
-                  detail={
-                    canViewAllStudents && stats.invisibleStudents > 0
-                      ? "Clique para abrir alunos sem acompanhamento"
-                      : "Sem acompanhamento > 15 dias"
-                  }
+                  detail="Plano pendente e/ou sem conversa com IA > 15 dias (todos docentes)"
                   icon="🧊"
                   color={stats.invisibleStudents > 0 ? "amber" : "emerald"}
                   onClick={
-                    canViewAllStudents && stats.invisibleStudents > 0
-                      ? () => navigate("/unmonitored-students")
-                      : undefined
+                    canViewAllStudents ? () => navigate("/unmonitored-students") : undefined
                   }
                 />
                 <StatCard

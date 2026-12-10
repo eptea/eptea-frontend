@@ -5,14 +5,44 @@ import NavBar from "../../layouts/Navbar";
 import Sidebar from "../../layouts/Sidebar";
 import { useAuth } from "../../context/AuthContext";
 
-const GET_UNMONITORED_STUDENTS = gql`
-  query UnmonitoredStudents {
-    unmonitoredStudents {
+const GET_UNMONITORED_DATA = gql`
+  query GetUnmonitoredData(
+    $courseId: ID
+    $classGroupId: ID
+    $teacherId: ID
+    $includeTeachers: Boolean!
+  ) {
+    myCourses {
+      id
+      name
+    }
+    myClasses {
+      id
+      name
+      course {
+        id
+        name
+      }
+    }
+    usersByInstitution @include(if: $includeTeachers) {
+      id
+      firstName
+      lastName
+      username
+      userType
+      isActive
+    }
+    unmonitoredStudents(
+      courseId: $courseId
+      classGroupId: $classGroupId
+      teacherId: $teacherId
+    ) {
       id
       firstName
       lastName
       username
       profileImage
+      isActive
       classGroup {
         id
         name
@@ -23,184 +53,273 @@ const GET_UNMONITORED_STUDENTS = gql`
       }
       teaProfile {
         adaptationLevel
-        certificationType
       }
     }
   }
 `;
 
-function extractNumericId(relayOrRawId) {
-  if (!relayOrRawId) return null;
-  const str = String(relayOrRawId);
-  if (/^\d+$/.test(str)) return str;
-  try {
-    const decoded = atob(str);
-    const parts = decoded.split(":");
-    const lastPart = parts[parts.length - 1];
-    return /^\d+$/.test(lastPart) ? lastPart : str;
-  } catch {
-    return str;
+const getAdaptationBadge = (level) => {
+  switch (level) {
+    case "LOW":
+      return {
+        label: "Baixo Porte",
+        bg: "bg-emerald-50 text-emerald-600 border-emerald-200",
+      };
+    case "MEDIUM":
+      return {
+        label: "Médio Porte",
+        bg: "bg-amber-50 text-amber-600 border-amber-200",
+      };
+    case "HIGH":
+      return {
+        label: "Grande Porte",
+        bg: "bg-red-50 text-red-600 border-red-200",
+      };
+    default:
+      return {
+        label: "Não Definido",
+        bg: "bg-slate-50 text-slate-400 border-slate-200",
+      };
   }
-}
+};
 
 export default function UnmonitoredStudents() {
   const navigate = useNavigate();
-  const { user, loading: userLoading } = useAuth();
-  const [search, setSearch] = useState("");
+  const { user, loading: authLoading } = useAuth();
 
-  const { data, loading, error } = useQuery(GET_UNMONITORED_STUDENTS, {
+  const isAeeOrManagement =
+    user?.userType === "aee" || user?.userType === "management" || Boolean(user?.isSuperuser);
+
+  const [filterCourseId, setFilterCourseId] = useState("");
+  const [filterClassId, setFilterClassId] = useState("");
+  const [filterTeacherId, setFilterTeacherId] = useState("");
+  const [sortOrder, setSortOrder] = useState("asc");
+
+  const { data, loading, error } = useQuery(GET_UNMONITORED_DATA, {
+    variables: {
+      courseId: filterCourseId || null,
+      classGroupId: filterClassId || null,
+      teacherId: isAeeOrManagement ? filterTeacherId || null : null,
+      includeTeachers: isAeeOrManagement,
+    },
     fetchPolicy: "network-only",
   });
 
-  const students = useMemo(() => {
-    const list = data?.unmonitoredStudents || [];
-    return list
-      .map((st) => ({
-        id: extractNumericId(st.id),
-        firstName: st.firstName || "",
-        lastName: st.lastName || "",
-        username: st.username || "",
-        profileImage: st.profileImage || null,
-        className: st.classGroup?.name || "Sem turma",
-        courseName: st.classGroup?.course?.name || null,
-        adaptationLevel: st.teaProfile?.adaptationLevel || null,
-        certificationType: st.teaProfile?.certificationType || null,
-      }))
-      .filter((item) => {
-        if (!search.trim()) return true;
-        const q = search.toLowerCase();
-        const fullName = `${item.firstName} ${item.lastName}`.toLowerCase();
-        return (
-          fullName.includes(q) ||
-          item.username.toLowerCase().includes(q) ||
-          item.className.toLowerCase().includes(q) ||
-          (item.courseName && item.courseName.toLowerCase().includes(q))
-        );
-      });
-  }, [data, search]);
+  const teachersList = useMemo(() => {
+    return (data?.usersByInstitution || [])
+      .filter((u) => u.userType === "teacher" && u.isActive !== false)
+      .sort((a, b) =>
+        `${a.firstName || ""} ${a.lastName || ""}`.localeCompare(
+          `${b.firstName || ""} ${b.lastName || ""}`
+        )
+      );
+  }, [data]);
 
-  if (userLoading || loading) {
+  const availableClassesForFilter = useMemo(() => {
+    const classes = data?.myClasses || [];
+    if (!filterCourseId) return classes;
+    return classes.filter((c) => c.course?.id === filterCourseId);
+  }, [data, filterCourseId]);
+
+  const filteredAndSortedStudents = useMemo(() => {
+    const list = (data?.unmonitoredStudents || []).filter((u) => u.isActive !== false);
+    return [...list].sort((a, b) => {
+      const nameA = (a.firstName || a.username).toLowerCase();
+      const nameB = (b.firstName || b.username).toLowerCase();
+      return sortOrder === "asc" ? nameA.localeCompare(nameB) : nameB.localeCompare(nameA);
+    });
+  }, [data, sortOrder]);
+
+  if (loading || authLoading) {
     return (
-      <div className="h-screen flex items-center justify-center bg-slate-50 font-black text-slate-300 animate-pulse uppercase tracking-widest">
-        Filtrando alunos sem acompanhamento docente...
+      <div className="h-screen flex items-center justify-center bg-slate-50 font-black text-slate-300 animate-pulse text-xl">
+        EPTEA: CARREGANDO...
       </div>
     );
+  }
+
+  if (error) {
+    return <p className="p-20 text-center text-red-500 font-bold">Erro: {error.message}</p>;
   }
 
   return (
     <div className="min-h-screen bg-[#F8FAFC]">
       <NavBar user={user} />
-
       <div className="flex">
         <Sidebar user={user} />
-
         <main className="flex-1 p-6 md:p-10 max-w-7xl">
-          <header className="mb-8 flex flex-wrap items-center justify-between gap-4">
+          <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-12 gap-4">
             <div>
-              <h1 className="text-3xl font-black text-slate-800 italic">
-                Alunos Sem Acompanhamento Docente
-              </h1>
-              <p className="text-slate-500 font-medium">
-                Alunos sem registro de observação de professores nos últimos 15 dias
+              <h2 className="text-4xl font-black text-slate-800 italic tracking-tight">
+                Alunos Sem Acompanhamento
+              </h2>
+              <p className="text-xs font-bold text-slate-400 uppercase tracking-widest mt-1">
+                Plano sem preenchimento e/ou sem conversa com IA nos últimos 15 dias (
+                {filteredAndSortedStudents.length})
               </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => navigate("/dashboard")}
+              className="bg-slate-200 text-slate-700 px-6 py-4 rounded-2xl font-bold hover:bg-slate-300 transition-colors cursor-pointer"
+            >
+              ← Voltar ao Painel
+            </button>
+          </div>
+
+          <div
+            className={`bg-white p-6 rounded-[2.5rem] shadow-sm border border-slate-100 mb-8 grid grid-cols-1 ${
+              isAeeOrManagement ? "md:grid-cols-5" : "md:grid-cols-4"
+            } gap-4 items-end`}
+          >
+            <div>
+              <label className="text-[10px] font-black text-slate-400 uppercase ml-2">
+                1. Curso
+              </label>
+              <select
+                value={filterCourseId}
+                onChange={(e) => {
+                  setFilterCourseId(e.target.value);
+                  setFilterClassId("");
+                }}
+                className="w-full p-3 bg-slate-50 border-none rounded-xl font-bold text-slate-700 outline-none focus:ring-2 focus:ring-indigo-500"
+              >
+                <option value="">Todos</option>
+                {(data?.myCourses || []).map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="text-[10px] font-black text-slate-400 uppercase ml-2">
+                2. Turma
+              </label>
+              <select
+                value={filterClassId}
+                onChange={(e) => setFilterClassId(e.target.value)}
+                className="w-full p-3 bg-slate-50 border-none rounded-xl font-bold text-slate-700 outline-none focus:ring-2 focus:ring-indigo-500"
+              >
+                <option value="">Todas</option>
+                {availableClassesForFilter.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {isAeeOrManagement && (
+              <div>
+                <label className="text-[10px] font-black text-slate-400 uppercase ml-2">
+                  3. Docente
+                </label>
+                <select
+                  value={filterTeacherId}
+                  onChange={(e) => setFilterTeacherId(e.target.value)}
+                  className="w-full p-3 bg-slate-50 border-none rounded-xl font-bold text-slate-700 outline-none focus:ring-2 focus:ring-indigo-500"
+                >
+                  <option value="">Todos os docentes</option>
+                  {teachersList.map((t) => (
+                    <option key={t.id} value={t.id}>
+                      {t.firstName ? `${t.firstName} ${t.lastName}` : t.username}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+
+            <div>
+              <label className="text-[10px] font-black text-slate-400 uppercase ml-2">
+                Ordem
+              </label>
+              <button
+                type="button"
+                onClick={() => setSortOrder(sortOrder === "asc" ? "desc" : "asc")}
+                className="w-full p-3 bg-slate-50 rounded-xl font-bold text-slate-700 flex justify-between px-4 hover:bg-slate-100 transition-colors cursor-pointer"
+              >
+                {sortOrder === "asc" ? "A → Z" : "Z → A"}{" "}
+                <span>{sortOrder === "asc" ? "🔼" : "🔽"}</span>
+              </button>
             </div>
 
             <button
               type="button"
-              onClick={() => navigate("/dashboard")}
-              className="px-4 py-2.5 rounded-2xl text-xs font-black uppercase tracking-wider bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 transition-colors cursor-pointer"
+              onClick={() => {
+                setFilterCourseId("");
+                setFilterClassId("");
+                setFilterTeacherId("");
+              }}
+              className="p-3 text-[10px] font-black uppercase text-indigo-600 cursor-pointer"
             >
-              ← Voltar ao Painel
+              Limpar Tudo
             </button>
-          </header>
-
-          <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
-            <input
-              type="text"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Buscar por nome, matrícula, turma ou curso..."
-              className="w-full md:w-96 px-4 py-3 rounded-2xl bg-white border border-slate-200 text-sm font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-amber-500"
-            />
-
-            <span className="text-xs font-black uppercase tracking-wider px-3.5 py-2 rounded-2xl bg-amber-50 text-amber-800 border border-amber-200">
-              {students.length} {students.length === 1 ? "aluno pendente" : "alunos pendentes"}
-            </span>
           </div>
 
-          {error && (
-            <div className="p-6 rounded-3xl bg-red-50 border border-red-200 text-red-700 font-bold text-sm mb-6">
-              Erro ao carregar alunos: {error.message}
-            </div>
-          )}
-
-          {students.length === 0 ? (
-            <div className="bg-white p-12 rounded-[2.5rem] border border-slate-100 text-center">
-              <p className="text-slate-400 font-bold italic">
-                Todos os alunos possuem acompanhamento recente dos professores.
-              </p>
-            </div>
-          ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-              {students.map((student) => (
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+            {filteredAndSortedStudents.map((s) => {
+              const badge = getAdaptationBadge(s.teaProfile?.adaptationLevel);
+              return (
                 <div
-                  key={student.id}
-                  className="bg-white p-6 rounded-[2rem] border border-amber-100 shadow-sm flex flex-col justify-between gap-4"
+                  key={s.id}
+                  className="bg-white p-8 rounded-[3rem] border border-slate-100 shadow-sm hover:shadow-2xl hover:-translate-y-1 transition-all duration-300 group overflow-hidden relative flex flex-col justify-between"
                 >
-                  <div className="space-y-3">
-                    <div className="flex items-center gap-3">
-                      {student.profileImage ? (
+                  <div>
+                    <div className="flex items-center gap-5 mb-6 relative z-10">
+                      {s.profileImage ? (
                         <img
-                          src={student.profileImage}
-                          alt={`${student.firstName} ${student.lastName}`}
-                          className="w-12 h-12 rounded-2xl object-cover border border-slate-200"
+                          src={s.profileImage}
+                          className="w-20 h-20 rounded-[1.8rem] object-cover border-4 border-slate-50 shadow-sm"
+                          alt="Perfil"
                         />
                       ) : (
-                        <div className="w-12 h-12 rounded-2xl bg-amber-600 text-white flex items-center justify-center font-black text-base">
-                          {student.firstName?.[0] || student.username?.[0] || "A"}
+                        <div className="w-20 h-20 rounded-[1.8rem] bg-indigo-50 flex items-center justify-center text-3xl font-black text-indigo-300">
+                          {s.firstName?.charAt(0) || "🎓"}
                         </div>
                       )}
-
-                      <div>
-                        <h2 className="font-black text-slate-800 leading-tight">
-                          {student.firstName} {student.lastName}
-                        </h2>
-                        <p className="text-xs font-bold text-slate-400">
-                          Matrícula: {student.username}
-                        </p>
+                      <div className="overflow-hidden">
+                        <h3 className="font-black text-xl text-slate-800 truncate leading-tight">
+                          {s.firstName ? `${s.firstName} ${s.lastName}` : s.username}
+                        </h3>
+                        <div className="flex flex-col mt-1">
+                          <span className="text-[9px] font-black text-indigo-500 uppercase tracking-widest">
+                            {s.classGroup?.course?.name || "S/ Curso"}
+                          </span>
+                          <span className="text-[9px] font-bold text-slate-400 uppercase">
+                            {s.classGroup?.name || "S/ Turma"}
+                          </span>
+                        </div>
                       </div>
                     </div>
 
-                    <div className="flex flex-wrap gap-1.5">
-                      <span className="text-[10px] font-black uppercase px-2.5 py-1 rounded-full bg-slate-100 text-slate-700">
-                        Turma: {student.className}
+                    <div className="mb-6 relative z-10">
+                      <span
+                        className={`inline-block px-3 py-1 rounded-full text-[10px] font-black tracking-wider uppercase border ${badge.bg}`}
+                      >
+                        ⚡ Adaptação: {badge.label}
                       </span>
-                      {student.courseName && (
-                        <span className="text-[10px] font-black uppercase px-2.5 py-1 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-100">
-                          {student.courseName}
-                        </span>
-                      )}
-                      {student.adaptationLevel && (
-                        <span className="text-[10px] font-black uppercase px-2.5 py-1 rounded-full bg-amber-50 text-amber-800 border border-amber-200">
-                          Adaptação: {student.adaptationLevel}
-                        </span>
-                      )}
                     </div>
                   </div>
 
-                  <div className="pt-2 border-t border-slate-100 flex items-center justify-end">
+                  <div className="flex flex-col gap-3 relative z-10">
                     <button
                       type="button"
-                      onClick={() => navigate(`/students/${student.id}/dossie`)}
-                      className="px-4 py-2 rounded-xl text-xs font-black text-white bg-indigo-600 hover:bg-indigo-700 transition-colors cursor-pointer"
+                      onClick={() => navigate(`/students/${s.id}/dossie`)}
+                      className="w-full py-4 bg-slate-900 text-white rounded-2xl font-black text-xs uppercase hover:bg-indigo-600 transition-all shadow-lg cursor-pointer"
                     >
-                      Abrir Dossiê
+                      Abrir anamnese
                     </button>
                   </div>
+
+                  <div className="absolute -right-4 -bottom-4 text-8xl opacity-[0.03] font-black italic -rotate-12 select-none group-hover:scale-110 transition-transform">
+                    TEA
+                  </div>
                 </div>
-              ))}
-            </div>
-          )}
+              );
+            })}
+          </div>
         </main>
       </div>
     </div>
