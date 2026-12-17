@@ -12,6 +12,7 @@ const GET_ME = gql`
       id
       username
       email
+      emailVerified
       firstName
       lastName
       userType
@@ -19,6 +20,15 @@ const GET_ME = gql`
       institution {
         name
       }
+    }
+  }
+`;
+
+const REQUEST_EMAIL_VERIFICATION = gql`
+  mutation RequestEmailVerification {
+    requestEmailVerification {
+      success
+      message
     }
   }
 `;
@@ -42,6 +52,7 @@ const UPDATE_PROFILE = gql`
         firstName
         lastName
         email
+        emailVerified
         profileImage
       }
     }
@@ -70,6 +81,9 @@ export default function Profile() {
 
   const [updateProfile, { loading: updating }] = useMutation(UPDATE_PROFILE);
   const [changePassword, { loading: changingPass }] = useMutation(CHANGE_PASSWORD);
+  const [requestVerification, { loading: sendingVerification }] = useMutation(
+    REQUEST_EMAIL_VERIFICATION
+  );
 
   const layoutUser = data?.me || authUser;
 
@@ -136,6 +150,21 @@ export default function Profile() {
     }
   };
   
+  const handleResendVerification = async () => {
+    try {
+      const { data: resData } = await requestVerification();
+      const result = resData?.requestEmailVerification;
+      Swal.fire(
+        result?.success ? "Verifique seu e-mail" : "Atenção",
+        result?.message || "Não foi possível enviar o e-mail.",
+        result?.success ? "success" : "warning"
+      );
+      if (result?.success) refetch();
+    } catch (err) {
+      Swal.fire("Erro", err.message, "error");
+    }
+  };
+
   const handlePasswordUpdate = async (e) => {
     e.preventDefault();
     if (passForm.new !== passForm.confirm) {
@@ -221,7 +250,24 @@ export default function Profile() {
                   <p className="text-sm font-bold mt-2">
                     ✉️{" "}
                     {user.email ? (
-                      <span className="text-slate-700">{user.email}</span>
+                      <>
+                        <span className="text-slate-700">{user.email}</span>
+                        {user.emailVerified ? (
+                          <span className="ml-2 text-xs text-emerald-600">✓ Verificado</span>
+                        ) : (
+                          <>
+                            <span className="ml-2 text-xs text-amber-600">Não verificado</span>
+                            <button
+                              type="button"
+                              onClick={handleResendVerification}
+                              disabled={sendingVerification}
+                              className="ml-2 text-xs text-blue-600 underline hover:text-blue-700 disabled:opacity-50"
+                            >
+                              {sendingVerification ? "Enviando..." : "Enviar link de verificação"}
+                            </button>
+                          </>
+                        )}
+                      </>
                     ) : (
                       <button
                         type="button"
@@ -290,7 +336,7 @@ export default function Profile() {
 
                   <div>
                     <label className="block text-[10px] font-black text-slate-400 uppercase mb-2 ml-1">
-                      E-mail (para recuperação de senha)
+                      E-mail (para recuperação de senha — precisa ser verificado)
                     </label>
                     <input
                       type="email"

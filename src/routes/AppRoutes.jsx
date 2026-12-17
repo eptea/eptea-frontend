@@ -6,6 +6,8 @@ import Login from "../features/auth/Login";
 import Profile from "../features/auth/Profile";
 import ChangePassword from "../features/auth/ChangePassword";
 import CompleteProfile from "../features/auth/CompleteProfile";
+import ResetPassword from "../features/auth/ResetPassword";
+import VerifyEmail from "../features/auth/VerifyEmail";
 import StaffList from "../features/users/StaffList";
 
 // --- ACADEMIC STRUCTURE ---
@@ -34,6 +36,8 @@ export const AppRoutes = () => (
   <Routes>
     {/* Rota Pública */}
     <Route path="/" element={<Login />} />
+    <Route path="/reset-password" element={<ResetPassword />} />
+    <Route path="/verify-email" element={<VerifyEmail />} />
 
     {/* Rotas Protegidas — Qualquer usuário autenticado */}
     <Route element={<ProtectedRoute />}>

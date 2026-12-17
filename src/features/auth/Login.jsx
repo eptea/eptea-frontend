@@ -143,7 +143,6 @@ export default function Login() {
               <label className="block text-[10px] font-black text-slate-400 uppercase tracking-widest">
                 Senha
               </label>
-              {/*
               <button
                 type="button"
                 onClick={() => setIsResetModalOpen(true)}
@@ -151,7 +150,6 @@ export default function Login() {
               >
                 Esqueci minha senha
               </button>
-              */}
             </div>
 
             <div className="relative">
@@ -202,6 +200,7 @@ export default function Login() {
             <h3 className="text-2xl font-black text-slate-800 mb-2">Recuperar Senha</h3>
             <p className="text-sm text-slate-500 font-medium mb-6">
               Informe o e-mail cadastrado na sua conta para enviarmos o link de redefinição.
+              O e-mail precisa ter sido verificado no seu perfil.
             </p>
 
             <form onSubmit={handleRequestReset} className="space-y-4">
