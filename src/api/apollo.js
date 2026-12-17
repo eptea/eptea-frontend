@@ -7,8 +7,6 @@ import { onError } from '@apollo/client/link/error';
 const GRAPHQL_URI =
   import.meta.env.VITE_GRAPHQL_URI || "https://api.eptea.com.br/graphql/";
 
-// Mensagens devolvidas pelo backend quando o token é inválido/expirado
-// ou quando o usuário deixou de ser autenticado (ex.: conta desativada).
 const SESSION_ERROR_PATTERNS = [
   "autenticação necessária",
   "não autenticado",
@@ -23,10 +21,11 @@ const isSessionError = (message = "") =>
 const errorLink = onError(({ graphQLErrors }) => {
   if (!graphQLErrors?.some((e) => isSessionError(e.message))) return;
 
-  // Só reage se havia uma sessão salva, evitando laços na tela de login.
   if (!localStorage.getItem('token')) return;
 
   localStorage.removeItem('token');
+  client.clearStore().catch(() => {});
+
   if (window.location.pathname !== '/') {
     window.location.replace('/');
   }
@@ -39,8 +38,8 @@ const authLink = setContext((_, { headers }) => {
     headers: {
       ...headers,
       authorization: token ? `JWT ${token}` : "",
-    }
-  }
+    },
+  };
 });
 
 const uploadLink = createUploadLink({
@@ -49,16 +48,15 @@ const uploadLink = createUploadLink({
 
 export const client = new ApolloClient({
   link: errorLink.concat(authLink).concat(uploadLink),
-
   cache: new InMemoryCache({
     typePolicies: {
       Query: {
         fields: {
           me: {
-            merge: true
-          }
-        }
-      }
-    }
-  })
+            merge: false,
+          },
+        },
+      },
+    },
+  }),
 });
