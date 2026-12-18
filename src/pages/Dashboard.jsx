@@ -329,7 +329,7 @@ export default function Dashboard() {
 
           {/* CARDS DE RESUMO */}
           {isTeacher ? (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
+            <div data-tour="dash-cards" className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8 scroll-mt-24">
               <StatCard
                 title="Planos Pendentes"
                 value={stats.pendingPeis}
@@ -348,7 +348,7 @@ export default function Dashboard() {
               />
             </div>
           ) : (
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+            <div data-tour="dash-cards" className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8 scroll-mt-24">
               <StatCard
                 title="Planos Sem Preenchimento"
                 value={stats.pendingPeis}
@@ -383,7 +383,7 @@ export default function Dashboard() {
           )}
 
           {/* CARD RETANGULAR DE ALERTAS E NOTIFICAÇÕES */}
-          <section className="bg-white p-6 md:p-7 rounded-[2.5rem] shadow-sm border border-blue-100 mb-8">
+          <section data-tour="dash-alerts" className="bg-white p-6 md:p-7 rounded-[2.5rem] shadow-sm border border-blue-100 mb-8 scroll-mt-24">
             <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 mb-5">
               <div className="flex items-center gap-3">
                 <div className="w-12 h-12 rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center text-2xl shrink-0">
@@ -554,7 +554,9 @@ export default function Dashboard() {
           </section>
 
           {/* GRÁFICO DE INFORMAÇÕES GERAIS COM FILTROS POR PERFIL */}
-          <DashboardOverviewChart stats={stats} isTeacher={isTeacher} />
+          <div data-tour="dash-overview" className="scroll-mt-24">
+            <DashboardOverviewChart stats={stats} isTeacher={isTeacher} />
+          </div>
         </main>
       </div>
     </div>

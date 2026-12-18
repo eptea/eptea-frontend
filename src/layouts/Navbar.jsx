@@ -2,14 +2,23 @@ import React, { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { useApolloClient } from '@apollo/client';
 import logo from '../assets/logo.png'; // <-- Certifique-se de que o nome do arquivo está correto
+import GuidedTour from '../components/tour/GuidedTour';
+import { useGuidedTour } from '../components/tour/useGuidedTour';
+import { TOUR_DONE_PREFIX } from '../components/tour/tourSteps';
 
 export default function NavBar({ user }) {
   const client = useApolloClient();
   const [isOpen, setIsOpen] = useState(false);
   const navigate = useNavigate();
+  const { canTour, tourOpen, startTour, closeTour } = useGuidedTour(user);
 
   const handleLogout = async () => {
+    // Preserva apenas o registro de "tour já visto", para não repeti-lo a cada login.
+    const keep = Object.keys(localStorage)
+      .filter((key) => key.startsWith(TOUR_DONE_PREFIX))
+      .map((key) => [key, localStorage.getItem(key)]);
     localStorage.clear();
+    keep.forEach(([key, value]) => localStorage.setItem(key, value));
     await client.clearStore();
     window.location.href = '/';
   };
@@ -32,7 +41,8 @@ export default function NavBar({ user }) {
       </div>
 
       <div className="relative">
-        <button 
+        <button
+          data-tour="user-menu"
           onClick={() => setIsOpen(!isOpen)}
           className="flex items-center gap-3 hover:bg-slate-50 p-1 rounded-xl transition-all"
         >
@@ -60,6 +70,14 @@ export default function NavBar({ user }) {
             >
               👤 Meu Perfil
             </button>
+            {canTour && (
+              <button
+                onClick={() => { setIsOpen(false); startTour(); }}
+                className="w-full text-left px-4 py-2 text-sm text-slate-700 hover:bg-blue-50 hover:text-blue-600 flex items-center gap-2"
+              >
+                🧭 Tour guiado
+              </button>
+            )}
             <hr className="my-1 border-slate-100" />
             <button 
               onClick={handleLogout}
@@ -70,6 +88,8 @@ export default function NavBar({ user }) {
           </div>
         )}
       </div>
+
+      <GuidedTour open={tourOpen} user={user} onClose={closeTour} />
     </nav>
   );
 }

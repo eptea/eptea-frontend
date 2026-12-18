@@ -7,16 +7,17 @@ export default function Sidebar({ user }) {
 
   const menuItems = [
     // Início visível para todos
-    { label: 'Início', icon: '📊', path: '/dashboard', roles: ['management', 'aee', 'teacher', 'superuser'] },
-    
+    // `tourId` identifica o item no tour guiado (data-tour).
+    { label: 'Início', icon: '📊', path: '/dashboard', roles: ['management', 'aee', 'teacher', 'superuser'], tourId: 'menu-inicio' },
+
     // Exclusivo do Superuser (Equipe EPTEA)
-    { label: 'Instituições', icon: '🏢', path: '/institutions', roles: ['superuser'] },
+    { label: 'Instituições', icon: '🏢', path: '/institutions', roles: ['superuser'], tourId: 'menu-instituicoes' },
 
     // Itens das Escolas (Ocultos para o Superuser)
-    { label: 'Corpo Discente', icon: '🎓', path: '/students', roles: ['management', 'aee'] },
-    { label: 'Cursos e Turmas', icon: '🏫', path: '/courses', roles: ['management', 'aee', 'teacher'] },
-    { label: 'Corpo Docente', icon: '👥', path: '/staff', roles: ['management', 'aee'] },
-    { label: 'Jogos Educativos', icon: '🎮', path: '/games', roles: ['management', 'aee', 'teacher'] },
+    { label: 'Corpo Discente', icon: '🎓', path: '/students', roles: ['management', 'aee'], tourId: 'menu-discente' },
+    { label: 'Cursos e Turmas', icon: '🏫', path: '/courses', roles: ['management', 'aee', 'teacher'], tourId: 'menu-cursos' },
+    { label: 'Corpo Docente', icon: '👥', path: '/staff', roles: ['management', 'aee'], tourId: 'menu-docente' },
+    { label: 'Jogos Educativos', icon: '🎮', path: '/games', roles: ['management', 'aee', 'teacher'], tourId: 'menu-jogos' },
     // { label: 'Disciplinas', icon: '📚', path: '/subjects', roles: ['management', 'aee'] },
   ];
 
@@ -34,6 +35,7 @@ export default function Sidebar({ user }) {
             return (
               <button
                 key={item.path}
+                data-tour={item.tourId}
                 onClick={() => navigate(item.path)}
                 className={`w-full flex items-center gap-4 px-5 py-4 rounded-2xl font-bold text-sm transition-all ${
                   isActive 
