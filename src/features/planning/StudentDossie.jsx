@@ -3,14 +3,11 @@ import { useParams, useLocation, useNavigate } from "react-router-dom";
 import { useQuery, useMutation, gql } from "@apollo/client";
 import Swal from "sweetalert2";
 
-// Contexto de Autenticação Otimizado
 import { useAuth } from "../../context/AuthContext";
 
-// Componentes de Layout
 import NavBar from "../../layouts/Navbar";
 import Sidebar from "../../layouts/Sidebar";
 
-// Sub-componentes do Dossiê
 import {
   DossieField,
   PlanField,
@@ -24,7 +21,6 @@ import AEEAttendanceModal from "../../components/dossie/AEEAttendanceModal";
 const SUAP_REVIEW_MESSAGE =
   "Para liberar essa função, por favor, encaminhar o PEI para juntada via SUAP para revisão do AEE.";
 
-// --- QUERIES OTIMIZADAS (Sem a query 'me') ---
 const GET_STUDENT_DOSSIE = gql`
   query GetDossie($id: ID!, $subjectId: ID, $teacherId: ID) {
     userById(id: $id) {
@@ -68,6 +64,11 @@ const GET_STUDENT_DOSSIE = gql`
         crisisIntervention
         pedagogicalGuidelines
         certificationType
+        curriculumObjectives
+        curriculumGoalsAndSkills
+        curriculumMethodologyAndResources
+        curriculumEvaluationGuidelines
+        subjectAdaptationNotes
       }
     }
 
@@ -101,7 +102,6 @@ const GET_STUDENT_DOSSIE = gql`
   }
 `;
 
-// --- MUTATIONS ---
 const UPDATE_TEA = gql`
   mutation UpdateTEA(
     $id: ID!
@@ -117,6 +117,11 @@ const UPDATE_TEA = gql`
     $crisisIntervention: String
     $pedagogicalGuidelines: String
     $certificationType: String
+    $curriculumObjectives: String
+    $curriculumGoalsAndSkills: String
+    $curriculumMethodologyAndResources: String
+    $curriculumEvaluationGuidelines: String
+    $subjectAdaptationNotes: String
   ) {
     updateTeaProfile(
       studentId: $id
@@ -132,6 +137,11 @@ const UPDATE_TEA = gql`
       crisisIntervention: $crisisIntervention
       pedagogicalGuidelines: $pedagogicalGuidelines
       certificationType: $certificationType
+      curriculumObjectives: $curriculumObjectives
+      curriculumGoalsAndSkills: $curriculumGoalsAndSkills
+      curriculumMethodologyAndResources: $curriculumMethodologyAndResources
+      curriculumEvaluationGuidelines: $curriculumEvaluationGuidelines
+      subjectAdaptationNotes: $subjectAdaptationNotes
     ) {
       success
     }
@@ -302,11 +312,7 @@ function ModalDisciplinaPlan({
 
     try {
       const { data: res } = await importPlanPdf({
-        variables: {
-          studentId,
-          subjectId,
-          pdfFile: file,
-        },
+        variables: { studentId, subjectId, pdfFile: file },
       });
 
       if (res?.importSubjectPlanFromPdf?.success) {
@@ -322,7 +328,7 @@ function ModalDisciplinaPlan({
         await onRefetch();
         Swal.fire(
           "Plano da disciplina carregado!",
-          "Os dados do plano da disciplina foram extraídos. Agora você pode conversar com a IA no Chat PEI e baixar o PDF.",
+          "Os dados do plano da disciplina foram extraídos.",
           "success",
         );
       }
@@ -396,7 +402,6 @@ function ModalDisciplinaPlan({
               onChange={(e) =>
                 setForm({ ...form, programmaticContent: e.target.value })
               }
-              placeholder="Conteúdos da disciplina..."
             />
           </div>
 
@@ -409,7 +414,6 @@ function ModalDisciplinaPlan({
               className="w-full rounded-2xl border border-slate-200 bg-slate-50 p-3.5 text-sm text-slate-700 focus:ring-2 focus:ring-emerald-600 outline-none"
               value={form.objectives || ""}
               onChange={(e) => setForm({ ...form, objectives: e.target.value })}
-              placeholder="Objetivos da disciplina..."
             />
           </div>
 
@@ -422,7 +426,6 @@ function ModalDisciplinaPlan({
               className="w-full rounded-2xl border border-slate-200 bg-slate-50 p-3.5 text-sm text-slate-700 focus:ring-2 focus:ring-emerald-600 outline-none"
               value={form.methodology || ""}
               onChange={(e) => setForm({ ...form, methodology: e.target.value })}
-              placeholder="Metodologia da disciplina..."
             />
           </div>
 
@@ -435,7 +438,6 @@ function ModalDisciplinaPlan({
               className="w-full rounded-2xl border border-slate-200 bg-slate-50 p-3.5 text-sm text-slate-700 focus:ring-2 focus:ring-emerald-600 outline-none"
               value={form.evaluation || ""}
               onChange={(e) => setForm({ ...form, evaluation: e.target.value })}
-              placeholder="Critérios de avaliação..."
             />
           </div>
         </div>
@@ -489,31 +491,18 @@ function ModalPeiAjuste({
       file.type !== "application/pdf" &&
       !file.name.toLowerCase().endsWith(".pdf")
     ) {
-      Swal.fire(
-        "Arquivo inválido",
-        "Selecione um arquivo PDF do PEI.",
-        "warning",
-      );
+      Swal.fire("Arquivo inválido", "Selecione um arquivo PDF do PEI.", "warning");
       e.target.value = "";
       return;
     }
 
     try {
       const { data: res } = await importPeiPdf({
-        variables: {
-          studentId,
-          subjectId,
-          pdfFile: file,
-        },
+        variables: { studentId, subjectId, pdfFile: file },
       });
 
       if (res?.importPeiFromPdf?.success) {
-        await confirmPeiAttached({
-          variables: {
-            studentId,
-            subjectId,
-          },
-        });
+        await confirmPeiAttached({ variables: { studentId, subjectId } });
 
         const updatedPei = res.importPeiFromPdf.pei;
         if (updatedPei) {
@@ -625,7 +614,6 @@ function ModalPeiAjuste({
               onChange={(e) =>
                 setForm({ ...form, pedagogicalJustification: e.target.value })
               }
-              placeholder="Justificativa pedagógica do PEI..."
             />
           </div>
 
@@ -640,7 +628,6 @@ function ModalPeiAjuste({
               onChange={(e) =>
                 setForm({ ...form, adaptedContents: e.target.value })
               }
-              placeholder="Conteúdos / adaptações do PEI..."
             />
           </div>
 
@@ -655,7 +642,6 @@ function ModalPeiAjuste({
               onChange={(e) =>
                 setForm({ ...form, goalsAndSkills: e.target.value })
               }
-              placeholder="Metas e habilidades do PEI..."
             />
           </div>
 
@@ -670,7 +656,6 @@ function ModalPeiAjuste({
               onChange={(e) =>
                 setForm({ ...form, methodologyAndResources: e.target.value })
               }
-              placeholder="Procedimentos metodológicos e recursos adaptados..."
             />
           </div>
 
@@ -683,7 +668,6 @@ function ModalPeiAjuste({
               className="w-full rounded-2xl border border-slate-200 bg-slate-50 p-3.5 text-sm text-slate-700 focus:ring-2 focus:ring-indigo-600 outline-none"
               value={form.evaluation || ""}
               onChange={(e) => setForm({ ...form, evaluation: e.target.value })}
-              placeholder="Critérios de avaliação do PEI..."
             />
           </div>
         </div>
@@ -711,9 +695,7 @@ function ModalPeiAjuste({
 
 export default function StudentDossie() {
   const { id } = useParams();
-  const navigate = useNavigate();
   const location = useLocation();
-
   const { user, loading: authLoading } = useAuth();
 
   const searchParams = new URLSearchParams(location.search);
@@ -741,7 +723,7 @@ export default function StudentDossie() {
   const [isEditingPei, setIsEditingPei] = useState(false);
   const [isDisciplinaModalOpen, setIsDisciplinaModalOpen] = useState(false);
   const [isAdaOpen, setIsAdaOpen] = useState(false);
-  const [adaMode, setAdaMode] = useState("ACTIVITY"); // 'PEI' | 'ACTIVITY'
+  const [adaMode, setAdaMode] = useState("ACTIVITY");
   const [form, setForm] = useState({});
   const [subjectForm, setSubjectForm] = useState({});
   const [peiForm, setPeiForm] = useState({});
@@ -757,11 +739,7 @@ export default function StudentDossie() {
       setForm(clean);
     }
     if (data?.subjectAccessibilityPlan) {
-      const {
-        __typename,
-        id: planId,
-        ...clean
-      } = data.subjectAccessibilityPlan;
+      const { __typename, id: planId, ...clean } = data.subjectAccessibilityPlan;
       setSubjectForm(clean);
     }
     if (data?.studentPei) {
@@ -780,7 +758,7 @@ export default function StudentDossie() {
   const handleSaveGlobal = async () => {
     try {
       await updateTEA({ variables: { id, ...form } });
-      Swal.fire("Sucesso!", "Dossiê atualizado.", "success");
+      Swal.fire("Sucesso!", "Dossiê e diretrizes do AEE atualizados.", "success");
       setIsEditingGlobal(false);
       refetch();
     } catch (e) {
@@ -967,7 +945,6 @@ export default function StudentDossie() {
               </p>
             </div>
 
-            {/* --- ÁREA DE BOTÕES DO DOSSIÊ --- */}
             <div className="flex flex-col sm:flex-row gap-3 z-10">
               {!currentSubjectId &&
                 ["aee", "management"].includes(user?.userType) && (
@@ -1088,6 +1065,53 @@ export default function StudentDossie() {
                 </div>
               )}
 
+              {/* DIRETRIZES CURRICULARES DO AEE (TODAS AS DISCIPLINAS) */}
+              <div className="bg-white p-10 rounded-[3rem] shadow-sm border border-indigo-100">
+                <div className="flex items-center justify-between gap-4 mb-8 flex-wrap">
+                  <h2 className="text-sm font-black text-indigo-600 uppercase tracking-[0.2em]">
+                    Diretrizes Curriculares do AEE (Todas as Disciplinas)
+                  </h2>
+                  {["aee", "management"].includes(user?.userType) && (
+                    <button
+                      type="button"
+                      onClick={() => setIsEditingGlobal(true)}
+                      className="text-xs font-black uppercase px-4 py-2 rounded-xl bg-indigo-50 text-indigo-700 hover:bg-indigo-100 transition-all"
+                    >
+                      Editar Base AEE
+                    </button>
+                  )}
+                </div>
+                <div className="grid md:grid-cols-2 gap-8">
+                  <DossieField
+                    title="Objetivos (Base AEE)"
+                    icon="🎯"
+                    value={form.curriculumObjectives}
+                  />
+                  <DossieField
+                    title="Metas e Habilidades (Base AEE)"
+                    icon="🧩"
+                    value={form.curriculumGoalsAndSkills}
+                  />
+                  <DossieField
+                    title="Metodologias e Recursos (Base AEE)"
+                    icon="🛠️"
+                    value={form.curriculumMethodologyAndResources}
+                  />
+                  <DossieField
+                    title="Avaliação (Base AEE)"
+                    icon="📊"
+                    value={form.curriculumEvaluationGuidelines}
+                  />
+                  <div className="md:col-span-2">
+                    <DossieField
+                      title="Observações por Componente Curricular"
+                      icon="📚"
+                      value={form.subjectAdaptationNotes}
+                    />
+                  </div>
+                </div>
+              </div>
+
               <div className="bg-white p-10 rounded-[3rem] shadow-sm border border-slate-100">
                 <h2 className="text-sm font-black text-slate-400 uppercase tracking-[0.2em] mb-8 flex items-center gap-2">
                   Perfil de Desenvolvimento Individual
@@ -1185,7 +1209,6 @@ export default function StudentDossie() {
         </main>
       </div>
 
-      {/* BOTÕES ADA: CHAT PEI E CHAT ATIVIDADES */}
       {currentSubjectId &&
         ["teacher", "aee"].includes(user?.userType) &&
         (() => {
@@ -1199,13 +1222,6 @@ export default function StudentDossie() {
                   if (!canOpenPei) return;
                   handleOpenAda("PEI");
                 }}
-                title={
-                  isPlanFilled
-                    ? "Conversar com a IA para gerar o PEI e baixar o PDF"
-                    : user?.userType === "teacher"
-                      ? "Anexe o Plano da Disciplina primeiro para gerar o PEI"
-                      : "Aguardando o Plano da Disciplina"
-                }
                 className={`px-5 py-3.5 rounded-full shadow-2xl flex items-center gap-2.5 transition-all text-xs font-black uppercase tracking-wider ${
                   canOpenPei
                     ? "bg-indigo-600 text-white hover:scale-105 active:scale-95 cursor-pointer"
@@ -1219,11 +1235,6 @@ export default function StudentDossie() {
               <button
                 type="button"
                 onClick={() => handleOpenAda("ACTIVITY")}
-                title={
-                  canOpenActivity
-                    ? "Gerar atividades adaptadas com base no PEI anexado"
-                    : SUAP_REVIEW_MESSAGE
-                }
                 className={`px-5 py-3.5 rounded-full shadow-2xl flex items-center gap-2.5 transition-all text-xs font-black uppercase tracking-wider ${
                   canOpenActivity
                     ? "bg-[#00913f] text-white hover:scale-105 active:scale-95 cursor-pointer"
@@ -1281,7 +1292,6 @@ export default function StudentDossie() {
         />
       )}
 
-      {/* MODAL DE FREQUÊNCIA AEE RENDERIZADO AQUI */}
       <AEEAttendanceModal
         isOpen={isAttendanceOpen}
         onClose={() => setIsAttendanceOpen(false)}
