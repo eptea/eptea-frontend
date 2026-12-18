@@ -12,7 +12,6 @@ import Sidebar from "../../layouts/Sidebar";
 
 // Sub-componentes do Dossiê
 import {
-  Avatar,
   DossieField,
   PlanField,
 } from "../../components/dossie/UIComponents";
@@ -21,6 +20,9 @@ import { ModalDossie } from "../../components/dossie/Modals";
 import StudentForum from "../../components/dossie/StudentForum";
 import AdaAssistantModal from "../../components/dossie/AdaAssistantModal";
 import AEEAttendanceModal from "../../components/dossie/AEEAttendanceModal";
+
+const SUAP_REVIEW_MESSAGE =
+  "Para liberar essa função, por favor, encaminhar o PEI para juntada via SUAP para revisão do AEE.";
 
 // --- QUERIES OTIMIZADAS (Sem a query 'me') ---
 const GET_STUDENT_DOSSIE = gql`
@@ -87,6 +89,9 @@ const GET_STUDENT_DOSSIE = gql`
       teacherId: $teacherId
     ) {
       id
+      workflowStatus
+      canAttachPei
+      canGenerateActivities
       pedagogicalJustification
       adaptedContents
       goalsAndSkills
@@ -177,11 +182,50 @@ const UPDATE_STUDENT_PEI = gql`
       success
       pei {
         id
+        workflowStatus
+        canAttachPei
+        canGenerateActivities
         pedagogicalJustification
         adaptedContents
         goalsAndSkills
         methodologyAndResources
         evaluation
+      }
+    }
+  }
+`;
+
+const RELEASE_PEI_ATTACHMENT = gql`
+  mutation ReleasePeiAttachment(
+    $studentId: ID!
+    $subjectId: ID!
+    $teacherId: ID
+  ) {
+    releasePeiAttachment(
+      studentId: $studentId
+      subjectId: $subjectId
+      teacherId: $teacherId
+    ) {
+      success
+      pei {
+        id
+        workflowStatus
+        canAttachPei
+        canGenerateActivities
+      }
+    }
+  }
+`;
+
+const CONFIRM_PEI_ATTACHED = gql`
+  mutation ConfirmPeiAttached($studentId: ID!, $subjectId: ID!) {
+    confirmPeiAttached(studentId: $studentId, subjectId: $subjectId) {
+      success
+      pei {
+        id
+        workflowStatus
+        canAttachPei
+        canGenerateActivities
       }
     }
   }
@@ -216,6 +260,9 @@ const IMPORT_PEI_PDF = gql`
       success
       pei {
         id
+        workflowStatus
+        canAttachPei
+        canGenerateActivities
         pedagogicalJustification
         adaptedContents
         goalsAndSkills
@@ -419,16 +466,24 @@ function ModalPeiAjuste({
   setForm,
   studentId,
   subjectId,
+  canAttachPei,
   onClose,
   onSave,
   onRefetch,
 }) {
   const [importPeiPdf, { loading: importingPeiPdf }] =
     useMutation(IMPORT_PEI_PDF);
+  const [confirmPeiAttached] = useMutation(CONFIRM_PEI_ATTACHED);
 
   const handlePeiPdfUpload = async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
+
+    if (!canAttachPei) {
+      Swal.fire("Anexo bloqueado", SUAP_REVIEW_MESSAGE, "warning");
+      e.target.value = "";
+      return;
+    }
 
     if (
       file.type !== "application/pdf" &&
@@ -453,6 +508,13 @@ function ModalPeiAjuste({
       });
 
       if (res?.importPeiFromPdf?.success) {
+        await confirmPeiAttached({
+          variables: {
+            studentId,
+            subjectId,
+          },
+        });
+
         const updatedPei = res.importPeiFromPdf.pei;
         if (updatedPei) {
           setForm({
@@ -465,8 +527,8 @@ function ModalPeiAjuste({
         }
         await onRefetch();
         Swal.fire(
-          "PEI importado!",
-          "Os dados do PDF do PEI foram salvos no PEI do aluno.",
+          "PEI anexado!",
+          "PEI anexado com sucesso. A geração de atividades adaptadas e o chat de atividades foram liberados.",
           "success",
         );
       }
@@ -497,13 +559,21 @@ function ModalPeiAjuste({
         </div>
 
         <div className="p-6 md:p-8 overflow-y-auto space-y-5 flex-1">
-          <div className="flex flex-wrap items-center justify-between gap-3 bg-indigo-50 border border-indigo-200 rounded-2xl p-4">
-            <div className="text-xs text-indigo-950">
+          <div
+            className={`flex flex-wrap items-center justify-between gap-3 rounded-2xl p-4 border ${
+              canAttachPei
+                ? "bg-indigo-50 border-indigo-200"
+                : "bg-amber-50 border-amber-300"
+            }`}
+          >
+            <div className="text-xs text-slate-900 max-w-md">
               <p className="font-black uppercase tracking-wider">
-                Importar PDF do PEI
+                {canAttachPei ? "Anexar PDF do PEI" : "🔒 Anexar PEI Bloqueado"}
               </p>
-              <p className="text-indigo-800/80 mt-0.5">
-                Após falar com a IA no Chat PEI e baixar/editar o PDF, envie o PDF aqui para preencher o PEI.
+              <p className="text-slate-700 mt-0.5">
+                {canAttachPei
+                  ? "Liberação confirmada pelo AEE. Envie o PDF do PEI para liberar o chat de atividades."
+                  : SUAP_REVIEW_MESSAGE}
               </p>
             </div>
             <div>
@@ -513,21 +583,34 @@ function ModalPeiAjuste({
                 id="modal-pei-pdf"
                 className="hidden"
                 onChange={handlePeiPdfUpload}
-                disabled={importingPeiPdf}
+                disabled={importingPeiPdf || !canAttachPei}
               />
-              <label
-                htmlFor="modal-pei-pdf"
-                className={`px-4 py-2.5 rounded-xl font-black text-xs uppercase cursor-pointer inline-flex items-center gap-2 transition-all ${
-                  importingPeiPdf
-                    ? "bg-slate-300 text-slate-500 cursor-wait"
-                    : "bg-indigo-600 text-white hover:bg-indigo-700"
-                }`}
-              >
-                <span>📤</span>
-                <span>
-                  {importingPeiPdf ? "Importando PDF..." : "Enviar PDF do PEI"}
-                </span>
-              </label>
+              {canAttachPei ? (
+                <label
+                  htmlFor="modal-pei-pdf"
+                  className={`px-4 py-2.5 rounded-xl font-black text-xs uppercase cursor-pointer inline-flex items-center gap-2 transition-all ${
+                    importingPeiPdf
+                      ? "bg-slate-300 text-slate-500 cursor-wait"
+                      : "bg-indigo-600 text-white hover:bg-indigo-700"
+                  }`}
+                >
+                  <span>📤</span>
+                  <span>
+                    {importingPeiPdf ? "Anexando PDF..." : "Anexar PDF do PEI"}
+                  </span>
+                </label>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() =>
+                    Swal.fire("Anexo bloqueado", SUAP_REVIEW_MESSAGE, "warning")
+                  }
+                  className="px-4 py-2.5 rounded-xl font-black text-xs uppercase bg-slate-300 text-slate-600 cursor-not-allowed inline-flex items-center gap-2"
+                >
+                  <span>🔒</span>
+                  <span>Anexar PEI Travado</span>
+                </button>
+              )}
             </div>
           </div>
 
@@ -631,7 +714,6 @@ export default function StudentDossie() {
   const navigate = useNavigate();
   const location = useLocation();
 
-  // Pegamos o usuário e o estado de carregamento do AuthContext global
   const { user, loading: authLoading } = useAuth();
 
   const searchParams = new URLSearchParams(location.search);
@@ -651,6 +733,9 @@ export default function StudentDossie() {
   const [updateTEA] = useMutation(UPDATE_TEA);
   const [updateSubjectPlan] = useMutation(UPDATE_SUBJECT_PLAN);
   const [updateStudentPei] = useMutation(UPDATE_STUDENT_PEI);
+  const [releasePeiAttachment, { loading: releasingPei }] = useMutation(
+    RELEASE_PEI_ATTACHMENT,
+  );
 
   const [isEditingGlobal, setIsEditingGlobal] = useState(false);
   const [isEditingPei, setIsEditingPei] = useState(false);
@@ -662,7 +747,6 @@ export default function StudentDossie() {
   const [peiForm, setPeiForm] = useState({});
   const [isAttendanceOpen, setIsAttendanceOpen] = useState(false);
 
-  // Garante que abrir ou trocar de aluno/disciplina não deixe a rolagem travada lá embaixo
   useEffect(() => {
     window.scrollTo({ top: 0, left: 0, behavior: "instant" });
   }, [id, currentSubjectId, currentTeacherId]);
@@ -684,6 +768,9 @@ export default function StudentDossie() {
       const {
         __typename,
         id: peiId,
+        workflowStatus: _ws,
+        canAttachPei: _cap,
+        canGenerateActivities: _cga,
         ...clean
       } = data.studentPei;
       setPeiForm(clean);
@@ -720,18 +807,49 @@ export default function StudentDossie() {
 
   const handleSavePei = async () => {
     try {
-      await updateStudentPei({
+      const res = await updateStudentPei({
         variables: {
           studentId: id,
           subjectId: currentSubjectId,
           ...peiForm,
         },
       });
-      Swal.fire("Sucesso!", "PEI salvo.", "success");
+      const savedPei = res?.data?.updateStudentPei?.pei;
       setIsEditingPei(false);
-      refetch();
+      await refetch();
+
+      if (savedPei && !savedPei.canAttachPei) {
+        Swal.fire({
+          icon: "info",
+          title: "PEI salvo • Encaminhamento SUAP",
+          text: SUAP_REVIEW_MESSAGE,
+          confirmButtonColor: "#4f46e5",
+        });
+      } else {
+        Swal.fire("Sucesso!", "PEI salvo.", "success");
+      }
     } catch (e) {
       Swal.fire("Erro", e.message, "error");
+    }
+  };
+
+  const handleReleasePei = async () => {
+    try {
+      await releasePeiAttachment({
+        variables: {
+          studentId: id,
+          subjectId: currentSubjectId,
+          teacherId: currentTeacherId || null,
+        },
+      });
+      await refetch();
+      Swal.fire(
+        "PEI liberado!",
+        "O professor recebeu o alerta de que o PEI foi liberado para anexo.",
+        "success",
+      );
+    } catch (e) {
+      Swal.fire("Erro ao liberar PEI", e.message, "error");
     }
   };
 
@@ -762,16 +880,27 @@ export default function StudentDossie() {
     plan?.programmaticContent && plan.programmaticContent.trim().length > 0,
   );
 
-  const hasPei = Boolean(
-    pei &&
-      [
-        pei.pedagogicalJustification,
-        pei.adaptedContents,
-        pei.goalsAndSkills,
-        pei.methodologyAndResources,
-        pei.evaluation,
-      ].some((val) => Boolean(val && val.trim().length > 0)),
-  );
+  const canAttachPei = Boolean(pei?.canAttachPei);
+  const canOpenActivity = Boolean(pei?.canGenerateActivities);
+
+  const workflowBadge = {
+    DRAFT: {
+      label: "Rascunho",
+      cls: "bg-slate-100 text-slate-700 border-slate-200",
+    },
+    PENDING_SUAP_REVIEW: {
+      label: "Aguardando SUAP / AEE",
+      cls: "bg-amber-100 text-amber-800 border-amber-200",
+    },
+    APPROVED_FOR_ATTACHMENT: {
+      label: "Liberado para anexo",
+      cls: "bg-sky-100 text-sky-800 border-sky-200",
+    },
+    ATTACHED: {
+      label: "PEI anexado",
+      cls: "bg-emerald-100 text-emerald-800 border-emerald-200",
+    },
+  }[pei?.workflowStatus || "DRAFT"];
 
   const handleOpenAda = (selectedMode = "ACTIVITY") => {
     if (selectedMode === "PEI") {
@@ -789,11 +918,13 @@ export default function StudentDossie() {
       return;
     }
 
-    if (!hasPei) {
+    if (!canOpenActivity) {
       Swal.fire({
         icon: "info",
-        title: "PEI ainda não cadastrado/importado",
-        text: "Fale com a IA no Chat PEI, baixe o PDF (edite se quiser), abra 'Ajustar' no Plano de Acessibilidade e envie o PDF do PEI ali para salvar o PEI antes de gerar atividades adaptadas.",
+        title: "Chat de atividades bloqueado",
+        text: canAttachPei
+          ? "Anexe o PDF do PEI em 'Adaptar PEI' para confirmar 'PEI anexado' e liberar o chat de atividades."
+          : SUAP_REVIEW_MESSAGE,
         confirmButtonColor: "#00913f",
       });
       return;
@@ -865,32 +996,77 @@ export default function StudentDossie() {
                 <div className="bg-white rounded-[2.5rem] shadow-sm border border-slate-100 overflow-hidden transition-all hover:shadow-md">
                   <div className="bg-indigo-600 px-8 py-6 flex flex-wrap gap-3 justify-between items-center text-white">
                     <div>
-                      <h2 className="text-lg font-black italic">
-                        Plano de Acessibilidade
-                      </h2>
-                      <p className="text-[10px] text-indigo-200 font-bold uppercase tracking-widest">
+                      <div className="flex items-center gap-2.5 flex-wrap">
+                        <h2 className="text-lg font-black italic">
+                          Plano de Acessibilidade
+                        </h2>
+                        {pei && workflowBadge && (
+                          <span
+                            className={`text-[10px] font-black uppercase px-2.5 py-0.5 rounded-full border ${workflowBadge.cls}`}
+                          >
+                            {workflowBadge.label}
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-[10px] text-indigo-200 font-bold uppercase tracking-widest mt-0.5">
                         PEI da Disciplina
                       </p>
                     </div>
-                    {user?.userType === "teacher" && (
-                      <div className="flex items-center gap-2">
+
+                    <div className="flex items-center gap-2 flex-wrap">
+                      {user?.userType === "teacher" && (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => setIsDisciplinaModalOpen(true)}
+                            className="bg-emerald-600 hover:bg-emerald-500 px-4 py-2.5 rounded-xl text-xs font-black transition-all uppercase shadow-sm"
+                          >
+                            📄 Plano da Disciplina
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setIsEditingPei(true)}
+                            className="bg-white/20 px-5 py-2.5 rounded-xl text-xs font-black hover:bg-white/30 transition-all uppercase"
+                          >
+                            ✏️ Adaptar PEI
+                          </button>
+                        </>
+                      )}
+
+                      {["aee", "management"].includes(user?.userType) && pei && (
                         <button
                           type="button"
-                          onClick={() => setIsDisciplinaModalOpen(true)}
-                          className="bg-emerald-600 hover:bg-emerald-500 px-4 py-2.5 rounded-xl text-xs font-black transition-all uppercase shadow-sm"
+                          onClick={handleReleasePei}
+                          disabled={
+                            releasingPei ||
+                            pei.workflowStatus === "APPROVED_FOR_ATTACHMENT" ||
+                            pei.workflowStatus === "ATTACHED"
+                          }
+                          className={`px-4 py-2.5 rounded-xl text-xs font-black transition-all uppercase shadow-sm ${
+                            pei.workflowStatus === "APPROVED_FOR_ATTACHMENT" ||
+                            pei.workflowStatus === "ATTACHED"
+                              ? "bg-emerald-500/80 text-white cursor-default"
+                              : "bg-amber-400 hover:bg-amber-300 text-slate-900"
+                          }`}
                         >
-                          📄 Plano da Disciplina
+                          {releasingPei
+                            ? "Liberando..."
+                            : pei.workflowStatus === "ATTACHED"
+                              ? "✓ PEI Anexado"
+                              : pei.workflowStatus === "APPROVED_FOR_ATTACHMENT"
+                                ? "✓ PEI Liberado"
+                                : "🔓 Liberar PEI"}
                         </button>
-                        <button
-                          type="button"
-                          onClick={() => setIsEditingPei(true)}
-                          className="bg-white/20 px-5 py-2.5 rounded-xl text-xs font-black hover:bg-white/30 transition-all uppercase"
-                        >
-                          ✏️ Adaptar PEI
-                        </button>
-                      </div>
-                    )}
+                      )}
+                    </div>
                   </div>
+
+                  {pei && !canAttachPei && (
+                    <div className="mx-8 mt-6 px-4 py-3 rounded-2xl bg-amber-50 border border-amber-200 text-xs font-bold text-amber-900">
+                      🔒 {SUAP_REVIEW_MESSAGE}
+                    </div>
+                  )}
+
                   <div className="p-8 grid md:grid-cols-2 gap-8">
                     <PlanField
                       label="Conteúdos / Adaptação"
@@ -1014,7 +1190,6 @@ export default function StudentDossie() {
         ["teacher", "aee"].includes(user?.userType) &&
         (() => {
           const canOpenPei = isPlanFilled || user?.userType === "teacher";
-          const canOpenActivity = hasPei;
 
           return (
             <div className="fixed bottom-8 right-8 flex flex-col sm:flex-row gap-3 z-50">
@@ -1046,8 +1221,8 @@ export default function StudentDossie() {
                 onClick={() => handleOpenAda("ACTIVITY")}
                 title={
                   canOpenActivity
-                    ? "Gerar atividades adaptadas com base no PEI salvo"
-                    : "Envie o PDF do PEI dentro de Ajustar PEI após gerar/editar para preencher o PEI"
+                    ? "Gerar atividades adaptadas com base no PEI anexado"
+                    : SUAP_REVIEW_MESSAGE
                 }
                 className={`px-5 py-3.5 rounded-full shadow-2xl flex items-center gap-2.5 transition-all text-xs font-black uppercase tracking-wider ${
                   canOpenActivity
@@ -1076,6 +1251,7 @@ export default function StudentDossie() {
           setForm={setPeiForm}
           studentId={id}
           subjectId={currentSubjectId}
+          canAttachPei={canAttachPei}
           onClose={() => setIsEditingPei(false)}
           onSave={handleSavePei}
           onRefetch={refetch}
