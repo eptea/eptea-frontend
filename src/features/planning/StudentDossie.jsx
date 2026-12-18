@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from "react";
-import { useParams, useLocation, useNavigate } from "react-router-dom";
+import { useParams, useLocation } from "react-router-dom";
 import { useQuery, useMutation, gql } from "@apollo/client";
 import Swal from "sweetalert2";
 
@@ -758,7 +758,7 @@ export default function StudentDossie() {
   const handleSaveGlobal = async () => {
     try {
       await updateTEA({ variables: { id, ...form } });
-      Swal.fire("Sucesso!", "Dossiê e diretrizes do AEE atualizados.", "success");
+      Swal.fire("Sucesso!", "Anamnese e diretrizes do AEE atualizadas.", "success");
       setIsEditingGlobal(false);
       refetch();
     } catch (e) {
@@ -1065,56 +1065,10 @@ export default function StudentDossie() {
                 </div>
               )}
 
-              {/* DIRETRIZES CURRICULARES DO AEE (TODAS AS DISCIPLINAS) */}
-              <div className="bg-white p-10 rounded-[3rem] shadow-sm border border-indigo-100">
-                <div className="flex items-center justify-between gap-4 mb-8 flex-wrap">
-                  <h2 className="text-sm font-black text-indigo-600 uppercase tracking-[0.2em]">
-                    Diretrizes Curriculares do AEE (Todas as Disciplinas)
-                  </h2>
-                  {["aee", "management"].includes(user?.userType) && (
-                    <button
-                      type="button"
-                      onClick={() => setIsEditingGlobal(true)}
-                      className="text-xs font-black uppercase px-4 py-2 rounded-xl bg-indigo-50 text-indigo-700 hover:bg-indigo-100 transition-all"
-                    >
-                      Editar Base AEE
-                    </button>
-                  )}
-                </div>
-                <div className="grid md:grid-cols-2 gap-8">
-                  <DossieField
-                    title="Objetivos (Base AEE)"
-                    icon="🎯"
-                    value={form.curriculumObjectives}
-                  />
-                  <DossieField
-                    title="Metas e Habilidades (Base AEE)"
-                    icon="🧩"
-                    value={form.curriculumGoalsAndSkills}
-                  />
-                  <DossieField
-                    title="Metodologias e Recursos (Base AEE)"
-                    icon="🛠️"
-                    value={form.curriculumMethodologyAndResources}
-                  />
-                  <DossieField
-                    title="Avaliação (Base AEE)"
-                    icon="📊"
-                    value={form.curriculumEvaluationGuidelines}
-                  />
-                  <div className="md:col-span-2">
-                    <DossieField
-                      title="Observações por Componente Curricular"
-                      icon="📚"
-                      value={form.subjectAdaptationNotes}
-                    />
-                  </div>
-                </div>
-              </div>
-
+              {/* ANAMNESE + DIRETRIZES CURRICULARES DO AEE JUNTAS */}
               <div className="bg-white p-10 rounded-[3rem] shadow-sm border border-slate-100">
                 <h2 className="text-sm font-black text-slate-400 uppercase tracking-[0.2em] mb-8 flex items-center gap-2">
-                  Perfil de Desenvolvimento Individual
+                  Perfil de Desenvolvimento Individual e Diretrizes do AEE
                 </h2>
                 <div className="grid md:grid-cols-2 gap-8">
                   <DossieField
@@ -1147,6 +1101,33 @@ export default function StudentDossie() {
                     icon="🍎"
                     value={form.healthAndNutrition}
                   />
+                  <DossieField
+                    title="Objetivos (Base AEE)"
+                    icon="🎯"
+                    value={form.curriculumObjectives}
+                  />
+                  <DossieField
+                    title="Metas e Habilidades (Base AEE)"
+                    icon="🧩"
+                    value={form.curriculumGoalsAndSkills}
+                  />
+                  <DossieField
+                    title="Metodologias e Recursos (Base AEE)"
+                    icon="🛠️"
+                    value={form.curriculumMethodologyAndResources}
+                  />
+                  <DossieField
+                    title="Avaliação (Base AEE)"
+                    icon="📊"
+                    value={form.curriculumEvaluationGuidelines}
+                  />
+                  <div className="md:col-span-2">
+                    <DossieField
+                      title="Observações por Componente Curricular"
+                      icon="📚"
+                      value={form.subjectAdaptationNotes}
+                    />
+                  </div>
                 </div>
               </div>
 

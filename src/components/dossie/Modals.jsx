@@ -12,7 +12,12 @@ export function ModalDossie({ form, setForm, onClose, onSave }) {
         { id: 'healthAndNutrition', label: 'Saúde e Nutrição' },
         { id: 'crisisIntervention', label: 'Manejo de Crises' },
         { id: 'pedagogicalGuidelines', label: 'Diretrizes do AEE' },
-        { id: 'certificationType', label: 'Tipo de Certificação' }
+        { id: 'certificationType', label: 'Tipo de Certificação' },
+        { id: 'curriculumObjectives', label: 'Objetivos por Disciplina (Base AEE)' },
+        { id: 'curriculumGoalsAndSkills', label: 'Metas e Habilidades (Base AEE)' },
+        { id: 'curriculumMethodologyAndResources', label: 'Metodologias e Recursos (Base AEE)' },
+        { id: 'curriculumEvaluationGuidelines', label: 'Avaliação (Base AEE)' },
+        { id: 'subjectAdaptationNotes', label: 'Observações por Componente Curricular' },
     ];
 
     // Opções de níveis para o seletor
@@ -26,7 +31,7 @@ export function ModalDossie({ form, setForm, onClose, onSave }) {
         <div className="fixed inset-0 bg-slate-900/80 backdrop-blur-md flex items-center justify-center z-[100] p-4">
             <div className="bg-white w-full max-w-5xl rounded-[3.5rem] shadow-2xl p-10 flex flex-col max-h-[90vh]">
                 <h2 className="text-3xl font-black mb-4 italic">Editar Anamnese Institucional</h2>
-                
+
                 {/* --- SELETOR DE NÍVEL DE ADAPTAÇÃO --- */}
                 <div className="mb-8 p-6 bg-slate-50 rounded-[2rem] border-2 border-dashed border-slate-200">
                     <label className="text-[10px] font-black text-slate-400 uppercase ml-2 mb-3 block">
@@ -35,12 +40,12 @@ export function ModalDossie({ form, setForm, onClose, onSave }) {
                     <div className="grid grid-cols-3 gap-4">
                         {levels.map((lvl) => (
                             <label key={lvl.id} className="cursor-pointer">
-                                <input 
-                                    type="radio" 
-                                    name="adaptationLevel" 
-                                    className="peer hidden" 
+                                <input
+                                    type="radio"
+                                    name="adaptationLevel"
+                                    className="peer hidden"
                                     checked={form.adaptationLevel === lvl.id}
-                                    onChange={() => setForm({...form, adaptationLevel: lvl.id})}
+                                    onChange={() => setForm({ ...form, adaptationLevel: lvl.id })}
                                 />
                                 <div className={`py-3 text-center rounded-2xl font-black text-sm transition-all border-2 border-transparent ${lvl.bg} text-slate-600 ${lvl.color}`}>
                                     {lvl.label}
@@ -50,15 +55,15 @@ export function ModalDossie({ form, setForm, onClose, onSave }) {
                     </div>
                 </div>
 
-                {/* --- CAMPOS DE TEXTO --- */}
+                {/* --- CAMPOS DE TEXTO (ANAMNESE + BASE CURRICULAR AEE) --- */}
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6 overflow-y-auto pr-4 mb-8 custom-scrollbar">
                     {fields.map(f => (
                         <div key={f.id}>
                             <label className="text-[10px] font-black text-slate-400 uppercase ml-2">{f.label}</label>
-                            <textarea 
-                                className="w-full p-4 bg-slate-50 rounded-2xl border-none font-medium h-28 focus:ring-2 focus:ring-indigo-500 outline-none transition-all" 
-                                value={form[f.id] || ""} 
-                                onChange={e => setForm({...form, [f.id]: e.target.value})} 
+                            <textarea
+                                className="w-full p-4 bg-slate-50 rounded-2xl border-none font-medium h-28 focus:ring-2 focus:ring-indigo-500 outline-none transition-all"
+                                value={form[f.id] || ""}
+                                onChange={e => setForm({ ...form, [f.id]: e.target.value })}
                             />
                         </div>
                     ))}
@@ -94,7 +99,11 @@ export function ModalSubjectPlan({ form, setForm, onClose, onSave }) {
                     {fields.map(f => (
                         <div key={f.id}>
                             <label className="text-[10px] font-black text-slate-400 uppercase ml-2">{f.label}</label>
-                            <textarea className="w-full p-4 bg-indigo-50/50 rounded-2xl border-none font-medium h-40 focus:ring-2 focus:ring-indigo-500 outline-none" value={form[f.id] || ""} onChange={e => setForm({...form, [f.id]: e.target.value})} />
+                            <textarea
+                                className="w-full p-4 bg-indigo-50/50 rounded-2xl border-none font-medium h-40 focus:ring-2 focus:ring-indigo-500 outline-none"
+                                value={form[f.id] || ""}
+                                onChange={e => setForm({ ...form, [f.id]: e.target.value })}
+                            />
                         </div>
                     ))}
                 </div>
