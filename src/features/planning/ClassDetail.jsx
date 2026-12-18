@@ -172,7 +172,7 @@ export default function ClassDetail() {
               </button>
 
               <div>
-                <h2 className="text-4xl font-black text-slate-800 tracking-tight italic leading-tight">
+                <h2 data-tour="page-header" className="text-4xl font-black text-slate-800 tracking-tight italic leading-tight">
                   {turma?.name}
                 </h2>
 
@@ -185,14 +185,14 @@ export default function ClassDetail() {
             {isTeacher && (
               <button
                 onClick={() => setIsModalOpen(true)}
-                className="bg-indigo-600 text-white px-8 py-4 rounded-[1.8rem] font-black shadow-lg hover:bg-indigo-700 transition-all flex items-center gap-2"
+                data-tour="primary-action" className="bg-indigo-600 text-white px-8 py-4 rounded-[1.8rem] font-black shadow-lg hover:bg-indigo-700 transition-all flex items-center gap-2"
               >
                 <span>➕</span> Crie Sua Disciplina
               </button>
             )}
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+          <div data-tour="list" className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8 scroll-mt-24">
             {turma?.teachingassignmentSet.map((a) => (
               <div
                 key={a.id}

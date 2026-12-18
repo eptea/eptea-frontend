@@ -194,7 +194,7 @@ export default function UnmonitoredStudents() {
         <main className="flex-1 p-6 md:p-10 max-w-7xl">
           <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-12 gap-4">
             <div>
-              <h2 className="text-4xl font-black text-slate-800 italic tracking-tight">
+              <h2 data-tour="page-header" className="text-4xl font-black text-slate-800 italic tracking-tight">
                 Alunos Sem Acompanhamento
               </h2>
               <p className="text-xs font-bold text-slate-400 uppercase tracking-widest mt-1">
@@ -212,7 +212,7 @@ export default function UnmonitoredStudents() {
           </div>
 
           <div
-            className={`bg-white p-6 rounded-[2.5rem] shadow-sm border border-slate-100 mb-8 grid grid-cols-1 ${
+            data-tour="filters" className={`bg-white p-6 rounded-[2.5rem] shadow-sm border border-slate-100 mb-8 grid grid-cols-1 ${
               isAeeOrManagement ? "md:grid-cols-5" : "md:grid-cols-4"
             } gap-4 items-end`}
           >
@@ -302,7 +302,7 @@ export default function UnmonitoredStudents() {
             </button>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+          <div data-tour="list" className="grid grid-cols-1 md:grid-cols-3 gap-6 scroll-mt-24">
             {filteredAndSortedItems.map((s) => {
               const badge = getAdaptationBadge(s.teaProfile?.adaptationLevel);
               return (

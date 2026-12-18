@@ -48,15 +48,15 @@ export default function SubjectManagement() {
         <main className="flex-1 p-6 md:p-10 max-w-7xl">
           <div className="flex justify-between items-center mb-12">
             <div>
-              <h2 className="text-4xl font-black text-slate-800 italic tracking-tight">Componentes Curriculares</h2>
+              <h2 data-tour="page-header" className="text-4xl font-black text-slate-800 italic tracking-tight">Componentes Curriculares</h2>
               <p className="text-slate-400 font-bold text-[10px] uppercase tracking-[0.2em] mt-2">Repositório Institucional de Disciplinas</p>
             </div>
-            <button onClick={() => setIsModalOpen(true)} className="bg-slate-900 text-white px-8 py-4 rounded-3xl font-bold shadow-lg hover:bg-indigo-600 transition-all flex items-center gap-2">
+            <button data-tour="primary-action" onClick={() => setIsModalOpen(true)} className="bg-slate-900 text-white px-8 py-4 rounded-3xl font-bold shadow-lg hover:bg-indigo-600 transition-all flex items-center gap-2">
               <span>📚</span> Nova Disciplina
             </button>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
+          <div data-tour="list" className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6 scroll-mt-24">
             {(data?.allSubjects || []).map(s => (
               <div key={s.id} className="bg-white p-8 rounded-[2.5rem] border border-slate-100 shadow-sm hover:shadow-xl hover:border-indigo-100 transition-all group flex flex-col items-center justify-center text-center">
                 <div className="w-12 h-12 bg-slate-50 rounded-2xl flex items-center justify-center text-xl mb-4 group-hover:bg-indigo-50 group-hover:text-indigo-600 transition-all shadow-inner">📖</div>

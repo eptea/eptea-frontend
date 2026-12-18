@@ -92,7 +92,7 @@ export default function CourseManagement() {
 
         <main className="flex-1 p-6 md:p-10 max-w-7xl">
           <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-12 gap-4">
-            <h2 className="text-4xl font-black text-slate-800 italic tracking-tight">
+            <h2 data-tour="page-header" className="text-4xl font-black text-slate-800 italic tracking-tight">
               Cursos Ofertados
             </h2>
 
@@ -108,7 +108,7 @@ export default function CourseManagement() {
                 )}
                 <button
                   onClick={() => setIsModalOpen(true)}
-                  className="bg-indigo-600 text-white px-8 py-4 rounded-[1.8rem] font-bold shadow-lg hover:bg-indigo-700 transition-all flex items-center gap-2"
+                  data-tour="primary-action" className="bg-indigo-600 text-white px-8 py-4 rounded-[1.8rem] font-bold shadow-lg hover:bg-indigo-700 transition-all flex items-center gap-2"
                 >
                   <span>📚</span> Novo Curso
                 </button>
@@ -116,7 +116,7 @@ export default function CourseManagement() {
             )}
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+          <div data-tour="list" className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8 scroll-mt-24">
             {activeCourses.map(course => (
               <div
                 key={course.id}

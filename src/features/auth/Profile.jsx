@@ -218,7 +218,7 @@ export default function Profile() {
           </header>
 
           {/* CARD PRINCIPAL DE PERFIL */}
-          <div className="max-w-4xl bg-white rounded-[2.5rem] shadow-sm border border-slate-100 overflow-hidden">
+          <div data-tour="profile-card" className="max-w-4xl bg-white rounded-[2.5rem] shadow-sm border border-slate-100 overflow-hidden">
             <div className="bg-blue-600 h-32 w-full" />
 
             <div className="px-6 md:px-8 pb-8">
@@ -247,7 +247,7 @@ export default function Profile() {
                   <p className="text-slate-500 font-medium">
                     Conta de acesso • @{user.username} • {user.userType}
                   </p>
-                  <p className="text-sm font-bold mt-2">
+                  <p data-tour="profile-email" className="text-sm font-bold mt-2">
                     ✉️{" "}
                     {user.email ? (
                       <>
@@ -286,7 +286,7 @@ export default function Profile() {
                 <div className="flex flex-wrap gap-2 w-full md:w-auto">
                   <button
                     type="button"
-                    onClick={() => setIsPassModalOpen(true)}
+                    data-tour="profile-password" onClick={() => setIsPassModalOpen(true)}
                     className="flex-1 md:flex-none bg-white text-slate-700 border border-slate-200 px-6 py-3 rounded-xl font-bold hover:bg-slate-50 transition-all text-sm"
                   >
                     🔒 Alterar Senha
@@ -294,7 +294,7 @@ export default function Profile() {
                   <button
                     type="button"
                     onClick={handleOpenModal}
-                    className="flex-1 md:flex-none bg-slate-900 text-white px-6 py-3 rounded-xl font-bold hover:bg-blue-600 transition-all text-sm"
+                    data-tour="profile-edit" className="flex-1 md:flex-none bg-slate-900 text-white px-6 py-3 rounded-xl font-bold hover:bg-blue-600 transition-all text-sm"
                   >
                     ✏️ Editar Perfil
                   </button>

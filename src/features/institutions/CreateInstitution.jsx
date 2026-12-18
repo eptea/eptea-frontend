@@ -3,6 +3,7 @@ import React, { useState } from 'react';
 import { useMutation, gql } from '@apollo/client';
 import { useNavigate } from 'react-router-dom';
 import Swal from 'sweetalert2';
+import TourButton from '../../components/tour/TourButton';
 
 const CREATE_INSTITUTION = gql`
   mutation CreateInstitution($name: String!, $username: String!, $password: String!) {
@@ -41,7 +42,8 @@ export default function CreateInstitution() {
 
   return (
     <div className="min-h-screen flex items-center justify-center bg-slate-50 p-6">
-      <div className="bg-white p-10 rounded-3xl shadow-xl w-full max-w-lg border-t-8 border-green-500">
+      <TourButton floating />
+      <div data-tour="ci-card" className="bg-white p-10 rounded-3xl shadow-xl w-full max-w-lg border-t-8 border-green-500">
         <h2 className="text-2xl font-bold text-slate-800 mb-2">Cadastrar Nova Instituição</h2>
         <p className="text-slate-500 mb-8">Crie o acesso para uma nova unidade de ensino.</p>
 
@@ -50,7 +52,7 @@ export default function CreateInstitution() {
             <label className="block text-sm font-semibold text-slate-700 mb-2">Nome da Instituição</label>
             <input 
               className="w-full px-4 py-3 rounded-xl border border-slate-200 focus:ring-2 focus:ring-green-500 outline-none transition-all"
-              placeholder="Ex: Escola Técnica Municipal" 
+              data-tour="ci-name" placeholder="Ex: Escola Técnica Municipal" 
               onChange={e => setForm({...form, name: e.target.value})} 
               required 
             />
@@ -60,7 +62,7 @@ export default function CreateInstitution() {
             <label className="block text-sm font-semibold text-slate-700 mb-2">Username do Gestor</label>
             <input 
               className="w-full px-4 py-3 rounded-xl border border-slate-200 focus:ring-2 focus:ring-green-500 outline-none transition-all"
-              placeholder="Ex: GESTAO_CAMPUS_SUL" 
+              data-tour="ci-user" placeholder="Ex: GESTAO_CAMPUS_SUL" 
               onChange={e => setForm({...form, username: e.target.value})} 
               required 
             />
@@ -71,7 +73,7 @@ export default function CreateInstitution() {
             <input 
               type="password" 
               className="w-full px-4 py-3 rounded-xl border border-slate-200 focus:ring-2 focus:ring-green-500 outline-none transition-all"
-              placeholder="Crie uma senha segura" 
+              data-tour="ci-pass" placeholder="Crie uma senha segura" 
               onChange={e => setForm({...form, password: e.target.value})} 
               required 
             />
@@ -81,7 +83,7 @@ export default function CreateInstitution() {
             <button 
               type="submit" 
               disabled={loading}
-              className="w-full py-3 bg-green-600 text-white rounded-xl font-bold hover:bg-green-700 transition-all shadow-md shadow-green-100"
+              data-tour="ci-submit" className="w-full py-3 bg-green-600 text-white rounded-xl font-bold hover:bg-green-700 transition-all shadow-md shadow-green-100"
             >
               {loading ? 'Processando...' : 'Finalizar Cadastro'}
             </button>

@@ -154,7 +154,7 @@ export default function StudentList() {
         <main className="flex-1 p-6 md:p-10 max-w-7xl">
           
           <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-12 gap-4">
-            <h2 className="text-4xl font-black text-slate-800 italic tracking-tight">Alunos TEA</h2>
+            <h2 data-tour="page-header" className="text-4xl font-black text-slate-800 italic tracking-tight">Alunos TEA</h2>
             <div className="flex gap-3">
               {inactiveStudents.length > 0 && (
                 <button 
@@ -166,14 +166,14 @@ export default function StudentList() {
               )}
               <button 
                 onClick={() => { setEditingId(null); setForm({reg:'', courseId: '', classId:'', firstName:'', lastName:'', photo: null}); setIsModalOpen(true); }} 
-                className="bg-indigo-600 text-white px-8 py-4 rounded-2xl font-bold shadow-lg hover:bg-indigo-700 transition-all"
+                data-tour="primary-action" className="bg-indigo-600 text-white px-8 py-4 rounded-2xl font-bold shadow-lg hover:bg-indigo-700 transition-all"
               >
                 ➕ Adicionar Estudante
               </button>
             </div>
           </div>
 
-          <div className="bg-white p-6 rounded-[2.5rem] shadow-sm border border-slate-100 mb-8 grid grid-cols-1 md:grid-cols-4 gap-4 items-end">
+          <div data-tour="filters" className="bg-white p-6 rounded-[2.5rem] shadow-sm border border-slate-100 mb-8 grid grid-cols-1 md:grid-cols-4 gap-4 items-end">
             <div>
               <label className="text-[10px] font-black text-slate-400 uppercase ml-2">1. Curso</label>
               <select value={filterCourseId} onChange={(e) => { setFilterCourseId(e.target.value); setFilterClassId(''); }} className="w-full p-3 bg-slate-50 border-none rounded-xl font-bold text-slate-700 outline-none focus:ring-2 focus:ring-indigo-500">
@@ -195,7 +195,7 @@ export default function StudentList() {
             <button onClick={() => { setFilterCourseId(''); setFilterClassId(''); }} className="p-3 text-[10px] font-black uppercase text-indigo-600">Limpar Tudo</button>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+          <div data-tour="list" className="grid grid-cols-1 md:grid-cols-3 gap-6 scroll-mt-24">
             {filteredAndSortedStudents.map(s => {
               const badge = getAdaptationBadge(s.teaProfile?.adaptationLevel);
               return (

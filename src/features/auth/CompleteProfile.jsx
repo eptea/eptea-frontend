@@ -3,6 +3,7 @@ import React, { useState } from "react";
 import { useMutation, gql } from "@apollo/client";
 import { useNavigate } from "react-router-dom";
 import Swal from "sweetalert2";
+import TourButton from '../../components/tour/TourButton';
 
 const UPDATE_PROFILE = gql`
   mutation UpdateProfile(
@@ -72,6 +73,7 @@ export default function CompleteProfile() {
 
   return (
     <div className="min-h-screen flex items-center justify-center bg-slate-50 p-6">
+      <TourButton floating />
       <div className="bg-white p-10 rounded-3xl shadow-xl w-full max-w-md text-center">
         <h2 className="text-2xl font-bold text-slate-800 mb-2">Finalizar Perfil</h2>
         <p className="text-slate-500 mb-8">
@@ -80,7 +82,7 @@ export default function CompleteProfile() {
 
         <form onSubmit={handleSubmit} className="space-y-6 text-left">
           {/* Foto de Perfil */}
-          <div className="flex flex-col items-center">
+          <div data-tour="cp-photo" className="flex flex-col items-center">
             <div className="w-24 h-24 bg-slate-100 rounded-full mb-4 flex items-center justify-center overflow-hidden border-2 border-dashed border-slate-300">
               {image ? (
                 <img
@@ -109,7 +111,7 @@ export default function CompleteProfile() {
               </label>
               <input
                 className="w-full px-4 py-3 rounded-xl border border-slate-200 focus:ring-2 focus:ring-blue-500 outline-none"
-                placeholder="Ex: João"
+                data-tour="cp-first" placeholder="Ex: João"
                 value={firstName}
                 onChange={(e) => setFirstName(e.target.value)}
                 required
@@ -136,7 +138,7 @@ export default function CompleteProfile() {
               <input
                 type="email"
                 className="w-full px-4 py-3 rounded-xl border border-slate-200 focus:ring-2 focus:ring-blue-500 outline-none"
-                placeholder="seu.email@exemplo.com"
+                data-tour="cp-email" placeholder="seu.email@exemplo.com"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 required
@@ -147,7 +149,7 @@ export default function CompleteProfile() {
           <button
             type="submit"
             disabled={loading}
-            className="w-full py-4 bg-blue-600 text-white rounded-xl font-bold hover:bg-blue-700 transition-all shadow-lg shadow-blue-100"
+            data-tour="cp-submit" className="w-full py-4 bg-blue-600 text-white rounded-xl font-bold hover:bg-blue-700 transition-all shadow-lg shadow-blue-100"
           >
             {loading ? "Salvando..." : "Concluir Cadastro"}
           </button>

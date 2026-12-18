@@ -57,12 +57,12 @@ export default function SubjectStudents() {
           <div className="flex items-center gap-4 mb-12">
             <button onClick={() => navigate(-1)} className="w-12 h-12 rounded-2xl bg-white border border-slate-100 flex items-center justify-center shadow-sm hover:bg-slate-50 transition-all">🔙</button>
             <div>
-              <h2 className="text-4xl font-black text-slate-800 tracking-tight italic leading-tight">{turma?.name}</h2>
+              <h2 data-tour="page-header" className="text-4xl font-black text-slate-800 tracking-tight italic leading-tight">{turma?.name}</h2>
               <p className="text-indigo-600 font-bold uppercase text-[10px] tracking-[0.2em] mt-1">Alunos TEA vinculados a esta disciplina</p>
             </div>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+          <div data-tour="list" className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8 scroll-mt-24">
             {turma?.students.map(s => {
               const badge = getAdaptationBadge(s.teaProfile?.adaptationLevel);
               return (

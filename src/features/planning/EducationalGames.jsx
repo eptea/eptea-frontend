@@ -96,7 +96,7 @@ export default function EducationalGames() {
         <Sidebar user={user} />
         <main className="flex-1 p-6 md:p-10 max-w-7xl">
           
-          <header className="mb-8">
+          <header data-tour="page-header" className="mb-8">
             <h2 className="text-4xl font-black text-slate-800 italic tracking-tighter">Jogos Educativos</h2>
             <div className="flex items-center gap-3 mt-2">
                 <span className="bg-amber-100 text-amber-600 text-[10px] font-black px-3 py-1 rounded-full uppercase tracking-widest">Implementação Futura</span>
@@ -105,7 +105,7 @@ export default function EducationalGames() {
           </header>
 
           {/* PAINEL DE FILTROS DUPLOS COM ÍCONES */}
-          <div className="bg-white p-6 rounded-3xl shadow-sm border border-slate-100 mb-10 space-y-5 animate-in fade-in slide-in-from-top-4">
+          <div data-tour="filters" className="bg-white p-6 rounded-3xl shadow-sm border border-slate-100 mb-10 space-y-5 animate-in fade-in slide-in-from-top-4">
             
             {/* Linha 1: Curso Dinâmico */}
             <div className="flex flex-col md:flex-row md:items-center gap-3">
@@ -152,7 +152,7 @@ export default function EducationalGames() {
           </div>
 
           {/* GRID DE JOGOS */}
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+          <div data-tour="list" className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8 scroll-mt-24">
             {filteredGames.map(game => (
               <div key={game.id} className="bg-white rounded-[3rem] border border-slate-100 shadow-sm hover:shadow-2xl transition-all duration-300 group overflow-hidden flex flex-col animate-in fade-in zoom-in duration-300">
                 <div className="h-48 overflow-hidden relative">

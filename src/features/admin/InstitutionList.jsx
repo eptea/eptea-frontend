@@ -47,15 +47,15 @@ export default function InstitutionList() {
         <main className="flex-1 p-6 md:p-10 max-w-7xl">
           <div className="flex justify-between items-center mb-12">
             <div>
-              <h2 className="text-4xl font-black text-slate-800 italic tracking-tighter">Instituições</h2>
+              <h2 data-tour="page-header" className="text-4xl font-black text-slate-800 italic tracking-tighter">Instituições</h2>
               <p className="text-slate-400 font-bold text-sm uppercase mt-1">Gerenciamento de Unidades Parceiras</p>
             </div>
-            <button onClick={() => setIsModalOpen(true)} className="bg-indigo-600 text-white px-8 py-4 rounded-[2rem] font-bold shadow-lg hover:bg-indigo-700 transition-all flex items-center gap-2">
+            <button data-tour="primary-action" onClick={() => setIsModalOpen(true)} className="bg-indigo-600 text-white px-8 py-4 rounded-[2rem] font-bold shadow-lg hover:bg-indigo-700 transition-all flex items-center gap-2">
               ➕ Nova Instituição
             </button>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          <div data-tour="list" className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 scroll-mt-24">
             {data.allInstitutions?.map(inst => (
               <div key={inst.id} className="bg-white p-8 rounded-[2.5rem] border border-slate-100 shadow-sm hover:shadow-xl transition-all group overflow-hidden relative">
                 <div className="flex items-center gap-5 relative z-10">

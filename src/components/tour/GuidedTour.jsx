@@ -1,7 +1,7 @@
 // src/components/tour/GuidedTour.jsx
 import React, { useEffect, useReducer, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { getAvailableSteps } from './tourSteps';
+import { getAvailableSteps } from './tours';
 
 const GAP = 14; // distância entre o alvo e o balão
 const MARGIN = 16; // margem mínima das bordas da tela
@@ -50,8 +50,8 @@ function popoverStyle(rect, placement, vw, vh) {
   return { ...common, left: clampLeft(rect.left - GAP - width) };
 }
 
-function TourRun({ user, onClose }) {
-  const [steps] = useState(() => getAvailableSteps(user?.userType));
+function TourRun({ tour, user, onClose }) {
+  const [steps] = useState(() => getAvailableSteps(tour, user?.userType));
   const [index, setIndex] = useState(0);
   const [, forceRender] = useReducer((n) => n + 1, 0);
   const dialogRef = useRef(null);
@@ -64,7 +64,20 @@ function TourRun({ user, onClose }) {
   // O retângulo do alvo é lido a cada renderização; rolagem e redimensionamento
   // apenas pedem uma nova renderização.
   const targetEl = step?.target ? document.querySelector(step.target) : null;
-  const rect = targetEl ? targetEl.getBoundingClientRect() : null;
+  const rawRect = targetEl ? targetEl.getBoundingClientRect() : null;
+  // Alvos muito altos (listas longas): destaca só o começo, para o balão não cobrir tudo.
+  const maxHighlight = window.innerHeight * 0.4;
+  const rect =
+    rawRect && rawRect.height > window.innerHeight * 0.6
+      ? {
+          top: rawRect.top,
+          left: rawRect.left,
+          right: rawRect.right,
+          width: rawRect.width,
+          height: maxHighlight,
+          bottom: rawRect.top + maxHighlight,
+        }
+      : rawRect;
 
   // Leva o alvo para a área visível ao trocar de passo.
   useEffect(() => {
@@ -237,8 +250,8 @@ function TourRun({ user, onClose }) {
   );
 }
 
-export default function GuidedTour({ open, user, onClose }) {
-  if (!open) return null;
+export default function GuidedTour({ open, tour, user, onClose }) {
+  if (!open || !tour) return null;
   // Montar de novo a cada abertura reinicia o passo e recalcula os alvos.
-  return createPortal(<TourRun user={user} onClose={onClose} />, document.body);
+  return createPortal(<TourRun tour={tour} user={user} onClose={onClose} />, document.body);
 }

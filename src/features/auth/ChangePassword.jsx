@@ -3,6 +3,7 @@ import React, { useState } from 'react';
 import { useMutation, gql } from '@apollo/client';
 import { useNavigate } from 'react-router-dom';
 import Swal from 'sweetalert2';
+import TourButton from '../../components/tour/TourButton';
 
 import olhoAberto from '../../assets/olho-aberto.png';
 import olhoFechado from '../../assets/olho-vermelho (1).png';
@@ -81,8 +82,9 @@ export default function ChangePassword() {
 
   return (
     <div className="min-h-screen flex items-center justify-center bg-slate-50 p-6">
+      <TourButton floating />
 
-      <div className="bg-white p-10 rounded-3xl shadow-2xl w-full max-w-md border border-slate-100">
+      <div data-tour="pw-card" className="bg-white p-10 rounded-3xl shadow-2xl w-full max-w-md border border-slate-100">
 
         <div className="text-center mb-8">
 
@@ -114,7 +116,7 @@ export default function ChangePassword() {
               <input
                 type={showOld ? "text" : "password"}
                 className="w-full px-4 py-3 pr-14 rounded-xl border border-slate-200 focus:ring-2 focus:ring-blue-500 outline-none transition-all"
-                placeholder="Digite a senha atual"
+                data-tour="pw-old" placeholder="Digite a senha atual"
                 value={form.old}
                 onChange={e => setForm({ ...form, old: e.target.value })}
                 required
@@ -149,7 +151,7 @@ export default function ChangePassword() {
                 <input
                   type={showNew ? "text" : "password"}
                   className="w-full px-4 py-3 pr-14 rounded-xl border border-slate-200 focus:ring-2 focus:ring-blue-500 outline-none transition-all"
-                  placeholder="Mínimo 8 caracteres"
+                  data-tour="pw-new" placeholder="Mínimo 8 caracteres"
                   value={form.new}
                   onChange={e => setForm({ ...form, new: e.target.value })}
                   required
@@ -182,7 +184,7 @@ export default function ChangePassword() {
                 <input
                   type={showConfirm ? "text" : "password"}
                   className="w-full px-4 py-3 pr-14 rounded-xl border border-slate-200 focus:ring-2 focus:ring-blue-500 outline-none transition-all"
-                  placeholder="Repita a nova senha"
+                  data-tour="pw-confirm" placeholder="Repita a nova senha"
                   value={form.confirm}
                   onChange={e => setForm({ ...form, confirm: e.target.value })}
                   required
@@ -208,7 +210,7 @@ export default function ChangePassword() {
           <button
             type="submit"
             disabled={loading}
-            className="w-full py-4 mt-4 bg-blue-600 text-white rounded-xl font-bold hover:bg-blue-700 active:scale-[0.98] transition-all shadow-lg shadow-blue-100 disabled:bg-blue-300"
+            data-tour="pw-submit" className="w-full py-4 mt-4 bg-blue-600 text-white rounded-xl font-bold hover:bg-blue-700 active:scale-[0.98] transition-all shadow-lg shadow-blue-100 disabled:bg-blue-300"
           >
             {loading ? 'Processando...' : 'Salvar Nova Senha'}
           </button>

@@ -88,16 +88,16 @@ export default function CourseDetail() {
             <div className="flex items-center gap-6">
               <button onClick={() => navigate('/courses')} className="w-12 h-12 rounded-2xl bg-white border border-slate-100 flex items-center justify-center shadow-sm hover:bg-slate-50 transition-all">🔙</button>
               <div>
-                <h2 className="text-4xl font-black text-slate-800 tracking-tight italic leading-tight">Turmas</h2>
+                <h2 data-tour="page-header" className="text-4xl font-black text-slate-800 tracking-tight italic leading-tight">Turmas</h2>
                 <p className="text-slate-400 font-bold text-xs uppercase tracking-widest mt-1">Unidades do Curso Selecionado</p>
               </div>
             </div>
             {isManagement && (
-              <button onClick={() => setIsModalOpen(true)} className="bg-indigo-600 text-white px-8 py-4 rounded-[1.8rem] font-bold shadow-lg hover:bg-indigo-700 transition-all flex items-center gap-2"><span>🏫</span> Nova Turma</button>
+              <button onClick={() => setIsModalOpen(true)} data-tour="primary-action" className="bg-indigo-600 text-white px-8 py-4 rounded-[1.8rem] font-bold shadow-lg hover:bg-indigo-700 transition-all flex items-center gap-2"><span>🏫</span> Nova Turma</button>
             )}
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+          <div data-tour="list" className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8 scroll-mt-24">
             {data.classesByCourse.map(c => (
               <div key={c.id} onClick={() => navigate(`/classes/${c.id}`)} className="bg-white p-10 rounded-[3rem] border border-slate-100 shadow-sm hover:shadow-2xl hover:-translate-y-2 cursor-pointer transition-all duration-300 group">
                 <div className="w-14 h-14 bg-indigo-50 text-indigo-600 rounded-2xl flex items-center justify-center text-2xl mb-6 group-hover:bg-indigo-600 group-hover:text-white transition-all shadow-inner">🏫</div>

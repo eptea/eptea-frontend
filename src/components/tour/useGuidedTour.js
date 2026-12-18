@@ -1,51 +1,42 @@
 // src/components/tour/useGuidedTour.js
-import { useCallback, useEffect, useState } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
-import { TOUR_DONE_PREFIX, TOUR_REQUEST_KEY, TOUR_ROLES } from './tourSteps';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useLocation } from 'react-router-dom';
+import { TOUR_AUTO_START, TOUR_DONE_PREFIX, findTour } from './tours';
 
 /**
- * Controla quando o tour aparece:
- *  - automaticamente na primeira visita de cada usuário ao painel;
- *  - sob demanda, pelo item "Tour guiado" do menu (de qualquer página).
- * Concluir ou pular marca o tour como visto para aquele usuário neste navegador.
+ * Controla o tour da página atual:
+ *  - abre sozinho na primeira visita de cada usuário a cada página (se TOUR_AUTO_START);
+ *  - abre sob demanda pelo botão "Tour".
+ * Concluir ou pular marca a página como vista para aquele usuário neste navegador.
  */
 export function useGuidedTour(user) {
-  const navigate = useNavigate();
   const { pathname } = useLocation();
   const [open, setOpen] = useState(false);
 
-  const canTour = TOUR_ROLES.includes(user?.userType);
-  const storageKey = user?.id ? `${TOUR_DONE_PREFIX}${user.id}` : null;
+  const tour = useMemo(() => findTour(pathname, user?.userType), [pathname, user?.userType]);
+  const tourId = tour?.id ?? null;
+  const userId = user?.id ?? null;
+
+  const storageKey = userId && tourId ? `${TOUR_DONE_PREFIX}${userId}_${tourId}` : null;
+  // Chave antiga (tour único do painel): quem já viu continua como "visto".
+  const legacyKey = userId && tourId === 'dashboard' ? `${TOUR_DONE_PREFIX}${userId}` : null;
 
   useEffect(() => {
-    if (!canTour || !storageKey || pathname !== '/dashboard') return undefined;
+    if (!TOUR_AUTO_START || !storageKey) return undefined;
+    if (localStorage.getItem(storageKey) === '1') return undefined;
+    if (legacyKey && localStorage.getItem(legacyKey) === '1') return undefined;
 
-    const requested = sessionStorage.getItem(TOUR_REQUEST_KEY) === '1';
-    const alreadySeen = localStorage.getItem(storageKey) === '1';
-    if (!requested && alreadySeen) return undefined;
-
-    // Pequena espera para o painel terminar de renderizar. O pedido só é
-    // consumido ao abrir, para sobreviver ao efeito duplo do StrictMode.
-    const timer = setTimeout(() => {
-      sessionStorage.removeItem(TOUR_REQUEST_KEY);
-      setOpen(true);
-    }, 500);
+    // Pequena espera para a página terminar de renderizar.
+    const timer = setTimeout(() => setOpen(true), 600);
     return () => clearTimeout(timer);
-  }, [canTour, storageKey, pathname]);
+  }, [storageKey, legacyKey]);
 
-  const startTour = useCallback(() => {
-    if (pathname === '/dashboard') {
-      setOpen(true);
-    } else {
-      sessionStorage.setItem(TOUR_REQUEST_KEY, '1');
-      navigate('/dashboard');
-    }
-  }, [pathname, navigate]);
+  const startTour = useCallback(() => setOpen(true), []);
 
   const closeTour = useCallback(() => {
     if (storageKey) localStorage.setItem(storageKey, '1');
     setOpen(false);
   }, [storageKey]);
 
-  return { canTour, tourOpen: open, startTour, closeTour };
+  return { tour, tourOpen: open, startTour, closeTour };
 }

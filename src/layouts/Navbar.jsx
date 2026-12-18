@@ -2,15 +2,13 @@ import React, { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { useApolloClient } from '@apollo/client';
 import logo from '../assets/logo.png'; // <-- Certifique-se de que o nome do arquivo está correto
-import GuidedTour from '../components/tour/GuidedTour';
-import { useGuidedTour } from '../components/tour/useGuidedTour';
-import { TOUR_DONE_PREFIX } from '../components/tour/tourSteps';
+import TourButton from '../components/tour/TourButton';
+import { TOUR_DONE_PREFIX } from '../components/tour/tours';
 
 export default function NavBar({ user }) {
   const client = useApolloClient();
   const [isOpen, setIsOpen] = useState(false);
   const navigate = useNavigate();
-  const { canTour, tourOpen, startTour, closeTour } = useGuidedTour(user);
 
   const handleLogout = async () => {
     // Preserva apenas o registro de "tour já visto", para não repeti-lo a cada login.
@@ -39,6 +37,9 @@ export default function NavBar({ user }) {
           {user?.institution?.name || 'Admin'}
         </span>
       </div>
+
+      <div className="flex items-center gap-2 sm:gap-3">
+      <TourButton />
 
       <div className="relative">
         <button
@@ -70,14 +71,6 @@ export default function NavBar({ user }) {
             >
               👤 Meu Perfil
             </button>
-            {canTour && (
-              <button
-                onClick={() => { setIsOpen(false); startTour(); }}
-                className="w-full text-left px-4 py-2 text-sm text-slate-700 hover:bg-blue-50 hover:text-blue-600 flex items-center gap-2"
-              >
-                🧭 Tour guiado
-              </button>
-            )}
             <hr className="my-1 border-slate-100" />
             <button 
               onClick={handleLogout}
@@ -88,8 +81,7 @@ export default function NavBar({ user }) {
           </div>
         )}
       </div>
-
-      <GuidedTour open={tourOpen} user={user} onClose={closeTour} />
+      </div>
     </nav>
   );
 }

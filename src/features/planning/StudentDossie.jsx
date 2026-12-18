@@ -919,7 +919,7 @@ export default function StudentDossie() {
         <Sidebar user={user} />
         <main className="flex-1 p-6 md:p-10 max-w-7xl">
           {/* IDENTIDADE DO ALUNO */}
-          <div className="bg-white rounded-[3rem] shadow-sm border border-slate-100 p-8 flex flex-col md:flex-row items-center gap-8 mb-10 relative overflow-hidden">
+          <div data-tour="dossie-identity" className="bg-white rounded-[3rem] shadow-sm border border-slate-100 p-8 flex flex-col md:flex-row items-center gap-8 mb-10 relative overflow-hidden">
             <div className="relative z-10">
               {student?.profileImage ? (
                 <img
@@ -945,7 +945,7 @@ export default function StudentDossie() {
               </p>
             </div>
 
-            <div className="flex flex-col sm:flex-row gap-3 z-10">
+            <div data-tour="dossie-actions" className="flex flex-col sm:flex-row gap-3 z-10">
               {!currentSubjectId &&
                 ["aee", "management"].includes(user?.userType) && (
                   <button
@@ -970,7 +970,7 @@ export default function StudentDossie() {
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-10">
             <div className="lg:col-span-8 space-y-10">
               {currentSubjectId && (
-                <div className="bg-white rounded-[2.5rem] shadow-sm border border-slate-100 overflow-hidden transition-all hover:shadow-md">
+                <div data-tour="dossie-plan" className="bg-white rounded-[2.5rem] shadow-sm border border-slate-100 overflow-hidden transition-all hover:shadow-md scroll-mt-24">
                   <div className="bg-indigo-600 px-8 py-6 flex flex-wrap gap-3 justify-between items-center text-white">
                     <div>
                       <div className="flex items-center gap-2.5 flex-wrap">
@@ -995,14 +995,14 @@ export default function StudentDossie() {
                         <>
                           <button
                             type="button"
-                            onClick={() => setIsDisciplinaModalOpen(true)}
+                            data-tour="dossie-plan-discipline" onClick={() => setIsDisciplinaModalOpen(true)}
                             className="bg-emerald-600 hover:bg-emerald-500 px-4 py-2.5 rounded-xl text-xs font-black transition-all uppercase shadow-sm"
                           >
                             📄 Plano da Disciplina
                           </button>
                           <button
                             type="button"
-                            onClick={() => setIsEditingPei(true)}
+                            data-tour="dossie-plan-adapt" onClick={() => setIsEditingPei(true)}
                             className="bg-white/20 px-5 py-2.5 rounded-xl text-xs font-black hover:bg-white/30 transition-all uppercase"
                           >
                             ✏️ Adaptar PEI
@@ -1013,7 +1013,7 @@ export default function StudentDossie() {
                       {["aee", "management"].includes(user?.userType) && pei && (
                         <button
                           type="button"
-                          onClick={handleReleasePei}
+                          data-tour="dossie-plan-release" onClick={handleReleasePei}
                           disabled={
                             releasingPei ||
                             pei.workflowStatus === "APPROVED_FOR_ATTACHMENT" ||
@@ -1066,7 +1066,7 @@ export default function StudentDossie() {
               )}
 
               {/* ANAMNESE + DIRETRIZES CURRICULARES DO AEE JUNTAS */}
-              <div className="bg-white p-10 rounded-[3rem] shadow-sm border border-slate-100">
+              <div data-tour="dossie-anamnese" className="bg-white p-10 rounded-[3rem] shadow-sm border border-slate-100 scroll-mt-24">
                 <h2 className="text-sm font-black text-slate-400 uppercase tracking-[0.2em] mb-8 flex items-center gap-2">
                   Perfil de Desenvolvimento Individual e Diretrizes do AEE
                 </h2>
@@ -1132,7 +1132,7 @@ export default function StudentDossie() {
               </div>
 
               {currentSubjectId && (
-                <div className="overflow-anchor-none">
+                <div data-tour="dossie-forum" className="overflow-anchor-none scroll-mt-24">
                   <StudentForum
                     studentId={id}
                     subjectId={currentSubjectId}
@@ -1145,7 +1145,7 @@ export default function StudentDossie() {
 
             <div className="lg:col-span-4">
               <div className="sticky top-24 space-y-8">
-                <div className="bg-white p-8 rounded-[2.5rem] shadow-sm border border-slate-100 space-y-8">
+                <div data-tour="dossie-docs" className="bg-white p-8 rounded-[2.5rem] shadow-sm border border-slate-100 space-y-8">
                   <h2 className="font-black text-xs uppercase text-slate-800 tracking-widest flex items-center gap-2">
                     <span>📄</span> Documentação
                   </h2>
@@ -1196,7 +1196,7 @@ export default function StudentDossie() {
           const canOpenPei = isPlanFilled || user?.userType === "teacher";
 
           return (
-            <div className="fixed bottom-8 right-8 flex flex-col sm:flex-row gap-3 z-50">
+            <div data-tour="dossie-generate" className="fixed bottom-8 right-8 flex flex-col sm:flex-row gap-3 z-50">
               <button
                 type="button"
                 onClick={() => {

@@ -162,7 +162,7 @@ export default function StudentsWithoutSubjects() {
         <main className="flex-1 p-6 md:p-10 max-w-7xl">
           <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-12 gap-4">
             <div>
-              <h2 className="text-4xl font-black text-slate-800 italic tracking-tight">
+              <h2 data-tour="page-header" className="text-4xl font-black text-slate-800 italic tracking-tight">
                 Alunos Sem Disciplinas
               </h2>
               <p className="text-xs font-bold text-slate-400 uppercase tracking-widest mt-1">
@@ -172,7 +172,7 @@ export default function StudentsWithoutSubjects() {
             <div className="flex flex-wrap gap-3">
               <button
                 type="button"
-                onClick={() => navigate("/manage-assignments")}
+                data-tour="primary-action" onClick={() => navigate("/manage-assignments")}
                 className="bg-indigo-600 text-white px-5 py-4 rounded-2xl font-bold hover:bg-indigo-700 transition-colors cursor-pointer"
               >
                 Gerenciar Atribuições →
@@ -187,7 +187,7 @@ export default function StudentsWithoutSubjects() {
             </div>
           </div>
 
-          <div className="bg-white p-6 rounded-[2.5rem] shadow-sm border border-slate-100 mb-8 grid grid-cols-1 md:grid-cols-4 gap-4 items-end">
+          <div data-tour="filters" className="bg-white p-6 rounded-[2.5rem] shadow-sm border border-slate-100 mb-8 grid grid-cols-1 md:grid-cols-4 gap-4 items-end">
             <div>
               <label className="text-[10px] font-black text-slate-400 uppercase ml-2">
                 1. Curso
@@ -253,7 +253,7 @@ export default function StudentsWithoutSubjects() {
             </button>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+          <div data-tour="list" className="grid grid-cols-1 md:grid-cols-3 gap-6 scroll-mt-24">
             {filteredAndSortedStudents.map((s) => {
               const badge = getAdaptationBadge(s.teaProfile?.adaptationLevel);
               return (

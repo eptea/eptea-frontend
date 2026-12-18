@@ -112,7 +112,7 @@ export default function StaffList() {
         <main className="flex-1 p-6 md:p-10 max-w-7xl">
           
           <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-12 gap-4">
-            <h2 className="text-4xl font-black text-slate-800 italic tracking-tighter">Corpo Docente</h2>
+            <h2 data-tour="page-header" className="text-4xl font-black text-slate-800 italic tracking-tighter">Corpo Docente</h2>
             
             <div className="flex gap-3">
               {inactiveStaff.length > 0 && (
@@ -125,14 +125,14 @@ export default function StaffList() {
               )}
               <button 
                 onClick={() => setIsModalOpen(true)} 
-                className="bg-blue-600 text-white px-8 py-4 rounded-3xl font-bold shadow-lg hover:bg-blue-700 transition-all flex items-center gap-2"
+                data-tour="primary-action" className="bg-blue-600 text-white px-8 py-4 rounded-3xl font-bold shadow-lg hover:bg-blue-700 transition-all flex items-center gap-2"
               >
                 ➕ Novo Profissional
               </button>
             </div>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          <div data-tour="list" className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 scroll-mt-24">
             {activeStaff.map(u => (
               <div key={u.id} className="bg-white p-6 rounded-[2.5rem] border border-slate-100 shadow-sm hover:shadow-xl transition-all group overflow-hidden relative">
                 
